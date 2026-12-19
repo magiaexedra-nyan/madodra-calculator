@@ -1,0 +1,2146 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>まどドラ バッファー火力支援計算機</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+      --page: #12111c;
+      --panel: #1d1b2a;
+      --well: #161421;
+      --line: #393448;
+      --text: #f6f1ff;
+      --muted: #c6bdd4;
+      --soft: #d5c5ff;
+      --mint: #a0f0d6;
+      --rose: #ffb9ca;
+      --attack: #ffc192;
+      --weakness: #f3da89;
+      --damage: #a8d4ff;
+      --critical: #ffb8e3;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-width: 300px;
+      background: radial-gradient(ellipse at 76% 0, #29213d 0, transparent 46rem), var(--page);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    h1, h2, h3, p, ul { margin: 0; }
+    button, input, select { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    button:disabled { opacity: .69; cursor: default; }
+    button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--mint);
+      outline-offset: 3px;
+    }
+    .wrap { width: min(1240px, 100% - 64px); margin: 0 auto; }
+    .masthead { border-bottom: 1px solid #393448b3; }
+    .masthead .wrap { display: flex; align-items: center; gap: 13px; min-height: 61px; }
+    .mark {
+      width: 18px;
+      height: 18px;
+      margin-left: 3px;
+      transform: rotate(45deg);
+      border: 1px solid #dacaff;
+      border-radius: 4px;
+      background: linear-gradient(140deg, #ecdfff, #a58cdb 56%, #594473 57%);
+      box-shadow: 0 0 16px #c3a7ff4d;
+    }
+    .brand { color: var(--soft); font-weight: 750; letter-spacing: .08em; }
+    main.wrap { padding: 30px 0 35px; }
+    .intro { display: flex; gap: 16px; align-items: end; justify-content: space-between; margin-bottom: 23px; }
+    h1 { font-size: clamp(1.55rem, 3.6vw, 2.45rem); letter-spacing: .027em; line-height: 1.23; }
+    .intro p { color: var(--muted); margin-top: 9px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 7px; }
+    .action {
+      padding: 6px 11px;
+      border: 1px solid #776390;
+      border-radius: 8px;
+      background: #392b4d;
+      color: #f1e8ff;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .action:hover:not(:disabled) { background: #524067; }
+    .quiet { background: transparent; border-color: #534861; color: var(--muted); }
+    .icon { min-width: 34px; min-height: 34px; padding: 0; font-size: 1.08rem; }
+    .layout { display: grid; grid-template-columns: minmax(375px, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
+    .inputs { display: grid; gap: 13px; }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 16px; }
+    .panel h2 { font-size: 1.09rem; letter-spacing: .025em; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 9px; }
+    .hint { color: var(--muted); font-size: .81rem; }
+    .panel > .hint { margin-bottom: 9px; }
+    .error { color: var(--rose); }
+    .switches { display: flex; flex-wrap: wrap; gap: 7px 14px; margin: 8px 0 12px; }
+    .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+    .check input { margin: 0; width: 16px; height: 16px; accent-color: #c6a8ff; cursor: pointer; }
+    .attribute { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    select { padding: 3px 6px; border: 1px solid #544b64; border-radius: 6px; background: #241e31; color: var(--text); }
+    .attack { --slot: var(--attack); }
+    .weakness { --slot: var(--weakness); }
+    .critical { --slot: var(--critical); }
+    .damage { --slot: var(--damage); }
+    .slot-name { color: var(--slot); font-weight: 700; text-align: left; }
+    .slot-name::before {
+      display: inline-block;
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 1px;
+      background: var(--slot);
+      transform: rotate(45deg);
+      margin-right: 6px;
+      vertical-align: 2px;
+    }
+    .field-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .attack-details { margin-top: 8px; }
+    .attack-details > summary { color: var(--soft); font-weight: 700; cursor: pointer; }
+    .attack-details > .hint { margin: 6px 0; }
+    .attack-details a { color: var(--soft); }
+    .attack-details > .field-grid { margin-top: 6px; }
+    .attacker-picker { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+    .attacker-picker select { min-width: 0; }
+    .attacker-library { margin: 8px 0 0; }
+    .attacker-library > summary { cursor: pointer; font-weight: 700; }
+    .attacker-library > label { margin-top: 7px; }
+    .library-picker input { min-width: 0; }
+    #attacker-library-status { margin-top: 5px; overflow-wrap: anywhere; }
+    #attacker-preset-settings .check { white-space: normal; }
+    .buffer-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .boost-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .base-slot { padding: 7px 6px; background: var(--well); border: 1px solid var(--line); border-radius: 8px; }
+    .base-slot .slot-name { display: block; margin-bottom: 4px; }
+    .base-slot label, .effect label { display: block; }
+    .base-slot label > span { display: block; color: var(--muted); font-size: .72rem; }
+    input[type="number"], input[type="text"] {
+      width: 100%;
+      min-width: 0;
+      min-height: 34px;
+      border: 1px solid #544b64;
+      border-radius: 6px;
+      padding: 4px 7px;
+      background: #241e31;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="number"] { text-align: right; appearance: textfield; }
+    input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+    input:disabled { opacity: .58; }
+    input[aria-invalid="true"] { border-color: var(--rose); }
+    .base-slot output {
+      display: block;
+      min-height: 34px;
+      text-align: right;
+      padding: 5px 7px;
+      color: var(--muted);
+    }
+    #base-error { margin: 7px 0 0; }
+    .crystal-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .crystal-choice { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-width: 0; padding: 5px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--well); }
+    .crystal-choice .check { min-width: 0; white-space: normal; }
+    .crystal-choice:has(input:checked) { border-color: #957cb7; background: #352747; }
+    .crystal-choice:has(input:disabled) .check { cursor: default; opacity: .62; }
+    .crystal-choice input { flex: 0 0 auto; }
+    .crystal-choice strong { display: block; font-size: .83rem; overflow-wrap: anywhere; }
+    .crystal-effect { display: block; color: var(--slot); font-size: .75rem; }
+    #crystal-note { margin: 6px 0 0; }
+    .crystal-settings { margin-top: 8px; }
+    .crystal-settings .hint { margin: 5px 0; }
+    .ex-effect { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, 7rem); gap: 6px; margin-top: 5px; }
+    .ex-effect select { min-width: 0; }
+    .attacker-effects > summary { cursor: pointer; font-size: 1.09rem; font-weight: 750; }
+    .attacker-effects > .hint { margin: 7px 0; }
+    #external-effects { display: contents; }
+    .base-attack { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 3px; }
+    .base-attack input { width: 8rem; }
+    #buffer-cards { display: grid; gap: 7px; }
+    .buffer-library { margin-bottom: 9px; border: 1px solid var(--line); border-radius: 9px; padding: 8px; background: var(--well); }
+    .buffer-library label { display: block; color: var(--soft); font-size: .83rem; font-weight: 700; }
+    .library-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 4px; }
+    .library-picker select { width: 100%; min-width: 0; }
+    .library-backup { margin-top: 5px; }
+    .library-backup summary, .unscaled-effects summary { color: var(--muted); cursor: pointer; font-size: .78rem; }
+    .library-backup .actions { margin-top: 5px; }
+    #library-status { margin-top: 4px; overflow-wrap: anywhere; }
+    .preset-conditions { margin-top: 7px; padding: 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--well); }
+    .preset-conditions summary { color: var(--soft); cursor: pointer; font-size: .83rem; font-weight: 700; }
+    .preset-option { display: grid; gap: 1px; margin-top: 5px; }
+    .preset-option .check { white-space: normal; }
+    .preset-option .attribute { flex-wrap: wrap; white-space: normal; }
+    .preset-conditions a { color: var(--soft); }
+    .buffer {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 8px;
+      background: #201c2d;
+    }
+    .buffer:has(.pick:checked) { border-color: #7d65a3; background: #2a223a; }
+    .buffer-head { display: grid; grid-template-columns: minmax(0, 1fr) max-content auto; gap: 7px; align-items: center; margin-bottom: 5px; }
+    .buffer-head .check { color: var(--soft); font-weight: 650; font-size: .83rem; }
+    .buffer-fields .effect { font-size: .77rem; }
+    .buffer-fields .effect input { margin-top: 2px; }
+    .buff-expression input { text-align: right; }
+    .buff-expression output { display: block; margin-top: 3px; }
+    .buffer-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px; margin-top: 6px; }
+    .buffer-tools .check { color: var(--soft); font-size: .81rem; font-weight: 650; }
+    .buffer-tools .action, .library-backup .action { font-size: .78rem; padding: 4px 8px; }
+    .unscaled-effects { margin-top: 4px; }
+    .unscaled-effects > .hint { margin: 3px 0; }
+    .buffer-support { margin-top: 4px; }
+    .buffer-support > .attribute { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; margin-top: 5px; }
+    .buffer-support select { min-width: 0; width: 100%; }
+    .buffer-support .hint { margin: 4px 0; }
+    .buffer-support .check { white-space: normal; }
+    .support-enhancement { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; align-items: center; gap: 6px; }
+    .card-status { margin-top: 3px; overflow-wrap: anywhere; }
+    .score {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      background: linear-gradient(110deg, #342448, #2c203f 63%, #49325d);
+      border: 1px solid #695180;
+      border-radius: 12px;
+      padding: 13px 15px;
+    }
+    .score::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      right: 43px;
+      top: -38px;
+      width: 162px;
+      aspect-ratio: 1;
+      transform: rotate(45deg);
+      border: 1px solid #c4abec45;
+      box-shadow: 0 0 0 12px #c4abec14, 0 0 0 27px #c4abec14, inset 0 0 36px #d6b8ff21;
+      border-radius: 13px;
+      pointer-events: none;
+    }
+    .score-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
+    .score-head h3 { color: var(--soft); font-size: .85rem; }
+    #current-names { color: #f2eaff; font-weight: 700; word-break: break-word; margin-top: 3px; }
+    #group-error { margin-top: 3px; }
+    .score-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 13px; }
+    .score-number {
+      font-size: clamp(2.1rem, 5vw, 3.35rem);
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.17;
+      letter-spacing: -.025em;
+      overflow-wrap: anywhere;
+    }
+    .up { color: var(--mint); }
+    .down { color: var(--rose); }
+    .score-multiplier { color: var(--soft); font-size: .97rem; font-weight: 700; }
+    .outcome-caption { margin-top: 10px; }
+    .outcomes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+    .outcomes:has(#attacker-outcome:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .outcome { padding: 5px 8px; border: 1px solid #625173; border-radius: 7px; background: #211a2d; overflow-wrap: anywhere; }
+    .outcome strong { display: block; font-size: 1rem; font-variant-numeric: tabular-nums; }
+    .outcome-combined { border-color: #7fbeac; }
+    .outcome-combined strong { color: var(--mint); }
+    .attack-model-note { margin-top: 9px; }
+    #comparison-basis { margin: 9px 0 0; }
+    #comparison-basis:not([hidden]) + .comparisons { margin-top: 4px; }
+    .comparisons { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 13px; }
+    .comparisons > section { min-width: 0; }
+    .comparison-heading { font-size: .85rem; margin-bottom: 5px; color: var(--soft); }
+    .comparison-list { display: grid; gap: 4px; list-style: none; padding: 0; }
+    .comparison-list li { display: flex; min-width: 0; gap: 3px; }
+    .result-row {
+      display: flex;
+      flex: 1;
+      min-width: 0;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      text-align: left;
+      min-height: 36px;
+      border: 1px solid #483e55;
+      border-radius: 7px;
+      background: #241f32;
+      font-size: .825rem;
+    }
+    .result-row:hover { background: #352943; }
+    .result-row[aria-pressed="true"] { border-color: #ad94d5; background: #3c2e50; }
+    .row-name { min-width: 0; overflow-wrap: anywhere; }
+    .row-rate { font-weight: 720; font-variant-numeric: tabular-nums; max-width: 55%; overflow-wrap: anywhere; text-align: right; }
+    .comparison-empty { padding: 7px 9px; border: 1px dashed #554866; border-radius: 7px; }
+    .detail { margin-top: 13px; border-top: 1px solid var(--line); padding-top: 9px; }
+    .detail summary { color: var(--soft); font-weight: 750; cursor: pointer; }
+    #detail-name { margin: 7px 0 1px; font-weight: 700; overflow-wrap: anywhere; }
+    .detail-toolbar { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
+    .detail-toolbar .action { font-size: .75rem; padding: 3px 8px; }
+    .detail table { width: 100%; border-collapse: collapse; margin: 4px 0 5px; table-layout: fixed; }
+    .detail th, .detail td { padding: 4px 3px; border-bottom: 1px solid #3b3449; overflow-wrap: anywhere; }
+    .detail thead th { color: var(--muted); font-size: .75rem; }
+    .detail th:not(:first-child), .detail td { text-align: right; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    #formula { overflow-wrap: anywhere; }
+    .allocations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+    .allocation { border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; background: var(--well); }
+    .allocation strong { display: block; color: var(--mint); font-variant-numeric: tabular-nums; }
+    #allocation-note { margin-top: 5px; }
+    footer { margin-top: 12px; }
+    .feedback { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+    .feedback h2 { color: var(--soft); font-size: .9rem; margin-bottom: 4px; }
+    .feedback p + p { margin-top: 4px; }
+    .feedback a[href] { color: var(--mint); }
+    @media (max-width: 900px) {
+      .wrap { width: min(100% - 36px, 690px); }
+      .layout { grid-template-columns: 1fr; }
+      .intro { align-items: start; flex-direction: column; gap: 10px; }
+    }
+    @media (max-width: 510px) {
+      .wrap { width: calc(100% - 24px); }
+      main.wrap { padding-top: 21px; }
+      .panel { padding: 11px; }
+      .layout { gap: 11px; }
+      .field-grid { gap: 4px; }
+      #baseline-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .base-slot { padding-inline: 3px; }
+      .slot-name { font-size: .78rem; }
+      .slot-name::before { width: 5px; height: 5px; margin-right: 4px; }
+      .comparisons { grid-template-columns: 1fr; }
+      .detail table { font-size: .79rem; }
+      .detail thead th { font-size: .68rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap"><span class="mark" aria-hidden="true"></span><span class="brand">まどドラ</span></div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>バッファー火力支援計算機</h1>
+        <p>まどドラの非公式ファンツール。元の一撃を100％として、バッファーと晶花の効果を比較。</p>
+      </div>
+      <div class="actions">
+        <button class="action" id="load-example" type="button">比較例を読み込む</button>
+        <button class="action quiet" id="clear-inputs" type="button">入力をクリア</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div class="inputs">
+        <section class="panel" id="conditions" aria-labelledby="conditions-title">
+          <div class="panel-heading"><h2 id="conditions-title">バトルの仕様</h2></div>
+          <p class="hint">装備やバフを足す前の倍率を設定。</p>
+          <div class="switches">
+            <label class="check"><input id="hits-weakness" type="checkbox">弱点攻撃</label>
+            <label class="check" id="critical-condition"><input id="is-critical" type="checkbox">クリティカル</label>
+          </div>
+          <div class="field-grid" id="baseline-fields"></div>
+          <details class="attack-details" id="existing-buffs">
+            <summary>基礎攻撃力・比較前のバフ（任意）</summary>
+            <label class="base-attack" for="base-attack">基礎攻撃力
+              <input id="base-attack" type="number" step="any" min="0" inputmode="decimal" placeholder="例 4416" aria-describedby="flat-attack-note">
+            </label>
+            <p class="hint" id="flat-attack-note">固定攻撃力を使う場合は、その固定値やバフを足す前の攻撃力を入力。</p>
+            <p class="hint error" id="flat-attack-error" role="alert" hidden>固定攻撃力を計算するには、0より大きい基礎攻撃力を入力してね。</p>
+            <p class="hint">バフ込みの一撃を100％にするときは、比較前から有効なバフをここに入力。</p>
+            <div class="field-grid buffer-fields" id="existing-buff-fields"></div>
+          </details>
+          <p class="hint error" id="base-error" role="alert" hidden></p>
+        </section>
+        <section class="panel" id="attacker-effects" aria-labelledby="attacker-title">
+          <div class="panel-heading"><h2 id="attacker-title">アタッカーの条件</h2></div>
+          <label class="attribute attacker-picker" for="attacker-preset">プリセット <select id="attacker-preset"></select></label>
+          <details class="buffer-library attacker-library" id="attacker-library">
+            <summary>アタッカーの設定を保存・呼び出し</summary>
+            <label for="saved-attacker">保存したアタッカー</label>
+            <div class="library-picker">
+              <select id="saved-attacker"></select>
+              <button class="action" id="recall-attacker" type="button" disabled>呼び出す</button>
+            </div>
+            <label for="attacker-save-name">保存名</label>
+            <div class="library-picker">
+              <input id="attacker-save-name" type="text" placeholder="例 織莉子4凸・専用EX">
+              <button class="action" id="save-attacker" type="button">保存</button>
+            </div>
+            <p class="hint" id="attacker-library-status" role="status" hidden></p>
+            <details class="library-backup">
+              <summary>アタッカー保存データのバックアップ</summary>
+              <div class="actions">
+                <button class="action quiet" id="export-attackers" type="button" disabled>JSONを書き出す</button>
+                <button class="action quiet" id="import-attackers" type="button">JSONを読み込む</button>
+                <input id="attacker-backup-file" type="file" accept=".json,application/json" hidden>
+              </div>
+            </details>
+          </details>
+          <div class="switches">
+            <label class="attribute" for="attack-element">攻撃属性 <select id="attack-element"><option value="water">水</option><option value="fire">火</option><option value="wood">木</option><option value="light">光</option><option value="dark">闇</option><option value="void">無</option></select></label>
+            <label class="attribute" for="attack-kind">比較する一撃 <select id="attack-kind"><option value="ultimate">必殺技</option><option value="skill">戦闘スキル</option><option value="followup">追撃・反撃</option><option value="other">その他</option><optgroup id="attacker-special-kinds" label="プリセットの特殊攻撃" hidden></optgroup></select></label>
+          </div>
+          <details class="attack-details" id="attacker-preset-settings" open hidden>
+            <summary>プリセットの発動条件</summary>
+            <div class="switches">
+              <label class="attribute">凸段階 <select id="attacker-ascension"></select></label>
+              <label class="attribute">必殺技Lv <select id="attacker-special-level"></select></label>
+            </div>
+            <div id="attacker-preset-actions"></div>
+            <p class="hint" id="attacker-preset-active"></p>
+            <p class="hint" id="attacker-preset-reference" hidden></p>
+            <p class="hint" id="attacker-preset-note"></p>
+            <p class="hint" id="attacker-preset-sources"></p>
+          </details>
+          <details class="attack-details" id="attacker-manual-effects">
+            <summary>自己バフを手入力</summary>
+            <p class="hint" id="self-buff-entry-note">同じ種類の効果は足し算で入力できるよ。20＋15で35％、5×3で15％。</p>
+            <div class="field-grid buffer-fields" id="self-effect-fields"></div>
+          </details>
+        </section>
+        <section class="panel" id="crystal-panel" aria-labelledby="crystals-title">
+          <div class="panel-heading"><h2 id="crystals-title">追加する晶花</h2><span class="hint" id="crystal-count">0 / 3枚</span></div>
+          <div class="crystal-options" id="crystal-options" role="group" aria-label="追加する晶花を3枚まで選択"></div>
+          <p class="hint" id="crystal-note" hidden></p>
+          <div class="crystal-settings" id="bravery-settings" hidden>
+            <label class="check"><input id="bravery-active" type="checkbox">敵ブレイク後の天恵・勇が有効</label>
+            <p class="hint">ブレイクで発動した攻撃力バフが残っている一撃でオン。</p>
+          </div>
+          <div class="crystal-settings" id="ex-settings" hidden>
+            <p class="hint">EX晶花1枚の効果を最大2つ入力。比較する一撃に有効な効果量を入れてね。</p>
+            <button class="action quiet" id="use-attacker-ex" type="button" hidden>アタッカーの専用EXを入力</button>
+            <p class="hint" id="attacker-ex-linked" hidden>専用EXの効果量はプリセットの条件に連動中。数値を直接編集すると手入力に切り替わるよ。</p>
+            <div id="ex-effects"></div>
+          </div>
+          <details class="attack-details" id="boost-settings">
+            <summary>晶花ブースト</summary>
+            <p class="hint">攻撃力の固定値を使う場合は、「バトルの仕様」から基礎攻撃力も入力。</p>
+            <div class="field-grid boost-fields">
+              <label class="base-slot attack"><span class="slot-name">攻撃力（固定値）</span>
+                <input id="boost-attack-added" type="number" step="any" inputmode="decimal" placeholder="0">
+              </label>
+              <label class="base-slot critical"><span class="slot-name">クリダメ％</span>
+                <input id="boost-critical-added" type="number" step="any" inputmode="decimal" placeholder="0">
+              </label>
+            </div>
+          </details>
+        </section>
+        <div id="external-effects"></div>
+        <section class="panel" aria-labelledby="buffers-title">
+          <div class="panel-heading">
+            <h2 id="buffers-title">バッファー</h2>
+            <button class="action" id="add-buffer" type="button">＋ バッファーを追加</button>
+          </div>
+          <p class="hint">一撃に有効な効果量を入力。4凸・装備サポートで効果量を上げるときは、補正前の数値を入れてね。</p>
+          <div class="buffer-library">
+            <label for="builtin-buffer">キオクのプリセット</label>
+            <div class="library-picker">
+              <select id="builtin-buffer"></select>
+              <button class="action" id="recall-builtin" type="button">無凸と4凸を呼び出す</button>
+            </div>
+            <div class="library-picker">
+              <select id="builtin-ascension" aria-label="呼び出す凸段階">
+                <option value="0">無凸</option><option value="1">1凸</option><option value="2">2凸</option>
+                <option value="3">3凸</option><option value="4">4凸</option><option value="5">完凸（5凸）</option>
+              </select>
+              <button class="action" id="recall-builtin-rank" type="button">選んだ凸で呼び出す</button>
+            </div>
+            <p class="hint">戦闘スキル・アビリティはLv10。必殺技は凸ごとの上限が初期値。各カードでLv1〜10を選べる。</p>
+            <p class="hint" id="builtin-status" role="status" hidden></p>
+          </div>
+          <div class="buffer-library">
+            <label for="saved-buffer">保存したバッファー</label>
+            <div class="library-picker">
+              <select id="saved-buffer"></select>
+              <button class="action" id="recall-buffer" type="button" disabled>呼び出す</button>
+            </div>
+            <p class="hint" id="library-status" role="status" hidden></p>
+            <details class="library-backup">
+              <summary>保存データのバックアップ</summary>
+              <div class="actions">
+                <button class="action quiet" id="export-buffers" type="button" disabled>JSONを書き出す</button>
+                <button class="action quiet" id="import-buffers" type="button">JSONを読み込む</button>
+                <input id="buffer-backup-file" type="file" accept=".json,application/json" hidden>
+              </div>
+              <p class="hint">別の端末やブラウザに移すときに使えるよ。読み込み時、同じ名前は保存済みの内容を優先。</p>
+            </details>
+          </div>
+          <div id="buffer-cards"></div>
+          <p class="hint" id="buffer-empty" hidden>保存したバッファーやキオクのプリセットを呼び出すか、「バッファーを追加」で入力してね。</p>
+        </section>
+      </div>
+      <section class="panel" aria-labelledby="results-title">
+        <div class="panel-heading"><h2 id="results-title">火力支援の比較</h2></div>
+        <div class="score">
+          <div class="score-head">
+            <h3 id="score-title">現在の編成</h3>
+            <button class="action" id="pin-group" type="button" aria-describedby="pin-hint">比較に追加</button>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <p id="current-names"></p>
+            <div class="score-main"><strong class="score-number" id="current-rate">—</strong><span class="score-multiplier" id="current-multiplier"></span></div>
+            <p class="hint error" id="group-error" hidden></p>
+          </div>
+          <p class="hint" id="pin-hint">「編成に入れる」で効果を重ねて比較。</p>
+          <p class="hint outcome-caption">適用後の火力（元の一撃＝100％）</p>
+          <div class="outcomes" aria-live="polite" aria-atomic="true">
+            <div class="outcome"><span class="hint">バッファーのみ</span><strong id="buffer-only">—</strong></div>
+            <div class="outcome"><span class="hint">晶花・ブーストのみ</span><strong id="crystal-only">—</strong></div>
+            <div class="outcome" id="attacker-outcome" hidden><span class="hint" id="attacker-outcome-label">自己バフのみ</span><strong id="attacker-only">—</strong></div>
+            <div class="outcome outcome-combined"><span class="hint" id="combined-label">両方適用</span><strong id="combined">—</strong></div>
+          </div>
+          <p class="hint attack-model-note">攻撃力バフは、ダメージが攻撃力に比例すると仮定して試算。実戦では敵の防御力などの影響で、ダメージの伸びが試算を下回る場合があります。攻撃力バフを重ねるほど、差が大きくなることがあります。</p>
+        </div>
+        <p class="hint" id="comparison-basis" hidden></p>
+        <div class="comparisons">
+          <section aria-labelledby="single-title">
+            <h3 class="comparison-heading" id="single-title">単体の上昇率</h3>
+            <ul class="comparison-list" id="single-list"></ul>
+            <p class="comparison-empty hint" id="single-empty" hidden>バッファーを呼び出すか追加すると表示。</p>
+          </section>
+          <section aria-labelledby="groups-title">
+            <h3 class="comparison-heading" id="groups-title">組み合わせの上昇率</h3>
+            <ul class="comparison-list" id="group-list"></ul>
+            <p class="comparison-empty hint" id="group-empty">2人以上の編成を「比較に追加」すると、ここに並ぶ。</p>
+          </section>
+        </div>
+        <details class="detail" id="breakdown" open>
+          <summary>計算式・補正枠の内訳</summary>
+          <div class="detail-toolbar">
+            <p id="detail-name"></p>
+            <button class="action quiet" id="current-detail" type="button" hidden>現在の編成の内訳に戻る</button>
+          </div>
+          <p class="hint" id="detail-crystals" hidden></p>
+          <table aria-label="補正枠ごとの計算内訳">
+            <thead><tr><th scope="col">補正枠</th><th scope="col">追加合計</th><th scope="col">適用前</th><th scope="col">適用後</th><th scope="col">相対倍率</th></tr></thead>
+            <tbody id="breakdown-rows"></tbody>
+          </table>
+          <p class="hint" id="formula"></p>
+          <p class="hint" id="damage-model-note">与ダメ枠には、その一撃に有効な属性ダメージ・与ダメージ・攻撃種別限定ダメージを加算。</p>
+          <p class="hint" id="attack-breakdown-note" hidden>固定攻撃力は、基礎攻撃力に対する割合に換算して表示。</p>
+        </details>
+        <details class="detail" id="allocation-detail">
+          <summary>同じバフ量での理論配分</summary>
+          <div class="allocations" id="allocation-results">
+            <div class="allocation"><span class="hint">入力した配分</span><strong id="own-allocation"></strong></div>
+            <div class="allocation"><span class="hint">有効な枠に均等</span><strong id="even-allocation"></strong></div>
+            <div class="allocation"><span class="hint">理論上の最大</span><strong id="best-allocation"></strong></div>
+          </div>
+          <p class="hint" id="allocation-note"></p>
+        </details>
+      </section>
+    </div>
+    <footer class="hint">
+      <p>実測に基づく暫定モデル。一撃に同時適用される効果で比較。</p>
+      <section class="feedback" aria-labelledby="feedback-title">
+        <h2 id="feedback-title">不具合・計算結果の報告</h2>
+        <!-- 紹介動画のURLが決まったら、下の a 要素に href="動画のURL" を追加する。 -->
+        <p>画面がうまく動かないときや、計算結果が気になるときは、<a id="feedback-video">紹介動画のコメント欄</a>までお願いします。</p>
+        <p>画面の不具合は「どの操作で、何が起きたか」、計算結果については「使ったキオクやバフの条件、計算機の表示、ゲーム内の実測値」を、分かる範囲で添えてもらえると助かります。</p>
+      </section>
+    </footer>
+  </main>
+  <script>
+    'use strict';
+
+    const slots = [
+      { id: 'attack', name: '攻撃力', base: 100, fixed: true },
+      { id: 'weakness', name: '弱点', base: 120, toggle: 'hits-weakness' },
+      { id: 'damage', name: '与ダメ', base: 100 },
+      { id: 'critical', name: 'クリダメ', base: 120, toggle: 'is-critical' },
+    ];
+    const conditionalDamage = [
+      { id: 'ultimate', name: '必殺技ダメ', color: 'damage' },
+      { id: 'skill', name: '戦闘スキルダメ', color: 'damage' },
+    ];
+    const bufferSlots = [...slots, ...conditionalDamage];
+    const standardAttackKinds = ['ultimate', 'skill', 'followup', 'other'];
+    const followupDamage = { id: 'followup', name: '追撃・反撃ダメ', color: 'damage' };
+    const bufferSupportSlots = [...bufferSlots, followupDamage];
+    const externalEffects = [
+      { id: 'portrait', name: 'ポートレイト', hint: '装備効果のうち、比較する一撃に有効な値を入力。' },
+      { id: 'support', name: 'サポートアビリティ', hint: '装備条件や発動条件を満たした効果量を入力。複数の効果は各欄に合計を入力。' },
+      { id: 'other', name: 'その他バフ', hint: '比較する一撃に有効なバフを入力。同じ種類なら20＋15で35％、5×3で15％。', allowsExpression: true },
+    ];
+    const attackCrystalNames = { water: '激流', fire: '業火', wood: '聖樹', light: '光輝', dark: '混沌', void: '虚空' };
+    const crystals = [
+      { name: '武威・巧', slot: 'attack', bonuses: { A: 15, S: 25 } },
+      { name: '絶技', slot: 'weakness', bonuses: { A: 18, S: 24 } },
+      { name: '属性', slot: 'damage', bonuses: { A: 15, S: 20 }, matchesAttack: true },
+      { name: '極意・覇', slot: 'critical', bonuses: { A: 15, S: 20 } },
+      { id: 'bravery', name: '天恵・勇', slot: 'attack', bonuses: { A: 15, S: 20 }, condition: 'bravery-active' },
+    ].map((crystal) => ({ id: crystal.slot, ...crystal }));
+    const exEffects = [
+      ...slots.map(({ id, name }) => ({ id, name, slot: id })),
+      ...[...conditionalDamage, followupDamage].map(({ id, name }) => ({ id, name, slot: 'damage', attackKind: id })),
+      { id: 'followup-critical', name: '追撃クリダメ', slot: 'critical', attackKind: 'followup' },
+    ];
+    const exFields = ['first', 'second'];
+    const ascensionNames = ['無凸', '1凸', '2凸', '3凸', '4凸', '完凸'];
+    const attackerPresets = new Map([
+      ['devil-homura', {
+        name: '悪魔ほむら（事象の改竄）',
+        element: 'dark',
+        specialAttack: { id: 'spatial', name: '分割される空間', critical: false },
+        stacks: { name: '悪魔の刻印', max: 10, attackKinds: ['ultimate', 'spatial'], baseBonus: 10, perStack: 1, criticalAtMax: 40 },
+        actions: [
+          { id: 'skill', label: '戦闘スキルの攻撃力バフが有効', effects: { attack: 15 }, hint: '戦闘スキルLv10で攻撃力＋15％（3ターン）。', checked: true },
+          { id: 'field', label: '闇属性フィールドが有効', effects: { damage: 30 }, hint: '闇属性で与えるダメージ＋30％。', checked: true },
+          { id: 'broken', label: '1凸のブレイク後攻撃力バフが有効', effects: { attack: 20 }, hint: '敵がブレイクしたとき攻撃力＋20％（2ターン）。', minAscension: 1 },
+          { id: 'ultimateboost', label: '2凸で必殺技ダメ＋20％', effects: { damage: 20 }, minAscension: 2, attackKind: 'ultimate', automatic: true },
+          { id: 'spatialboost', label: '4凸で分割される空間のダメージ＋30％', effects: { damage: 30 }, minAscension: 4, attackKind: 'spatial', automatic: true },
+          { id: 'spatialbuff', label: '必殺技で付く「分割される空間」の強化が有効', damageByLevel: [40, 41, 42, 43, 44, 45, 46, 47, 48, 50], hint: '効果が残っているときにオン（2ターン）。', attackKind: 'spatial' },
+        ],
+        ex: { effects: [{ effect: 'ultimate', amount: 20 }] },
+        source: 'https://wikiwiki.jp/magidoraon/%E6%82%AA%E9%AD%94%E3%81%BB%E3%82%80%E3%82%89',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Falsified_Phenomena',
+        note: '初期設定は戦闘スキルLv10の使用後。必殺技Lvは「分割される空間」の強化量に反映。刻印は比較する一撃の時点の数を選択。分割される空間は独立した一撃で、クリティカルは発生しない。必殺技のランダム追加ヒットや、敵に付く闇属性被ダメージ増加は別扱い。手入力分はプリセットの効果に加算。',
+      }],
+      ['sakurako', {
+        name: '桜子（万年桜のウワサ・刻み込む桜の物語）',
+        element: 'water',
+        defaultAttackKind: 'skill',
+        skillPhases: [
+          { label: '初撃（弱点バフ付与前）', weakness: 0, observed: 21236 },
+          { label: '2回目（弱点バフ有効）', weakness: 40, observed: 28315 },
+        ],
+        stacks: { name: '追撃によるクリダメ', max: 3, criticalPerStack: 10 },
+        actions: [
+          { id: 'broken', label: '1凸のブレイク後攻撃力バフが有効', effects: { attack: 20 }, hint: '敵がブレイクしたとき攻撃力＋20％（2ターン）。', minAscension: 1 },
+          { id: 'chase', label: '2凸で追撃ダメ＋30％', effects: { damage: 30 }, minAscension: 2, attackKind: 'followup', automatic: true },
+          { id: 'ultimatecrit', label: '2凸で必殺技クリダメ＋30％', effects: { critical: 30 }, minAscension: 2, attackKind: 'ultimate', automatic: true },
+          { id: 'chasebuff', label: '必殺技で付く追撃ダメバフが有効', damageByLevel: [50, 51, 52, 53, 54, 55, 56, 57, 58, 60], hint: '必殺技の後、効果が残っている追撃でオン（2ターン）。', attackKind: 'followup' },
+        ],
+        ex: { effects: [{ effect: 'followup-critical', amount: 20 }] },
+        source: 'https://wikiwiki.jp/magidoraon/%E3%80%90%E5%88%BB%E3%81%BF%E8%BE%BC%E3%82%80%E6%A1%9C%E3%81%AE%E7%89%A9%E8%AA%9E%E3%80%91%E4%B8%87%E5%B9%B4%E6%A1%9C%E3%81%AE%E3%82%A6%E3%83%AF%E3%82%B5',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_A_Tale_of_Cherry_Blossoms',
+        note: '2回目は戦闘スキルLv10の弱点ダメ＋40％が残っている一撃。弱点攻撃なら、この＋40％込みの一撃を100％にして装備や支援の伸びを比較。必殺技Lvは追撃ダメバフの効果量に反映。',
+      }],
+      ['ultimate-madoka', {
+        name: 'アルティメットまどか（もう絶望する必要なんてない！）',
+        element: 'light',
+        defaultAttackKind: 'ultimate',
+        stacks: { name: 'HP回復による攻撃力', max: 5, attackPerStack: 5 },
+        actions: [
+          { id: 'skillattack', label: '戦闘スキルの攻撃力バフが有効', effects: { attack: 15 }, hint: '光の矢・光輝の矢で攻撃力＋15％（2ターン）。', checked: true },
+          { id: 'radiant', label: '光輝の矢の与ダメバフが有効', effects: { damage: 30 }, hint: '魔力5で使う戦闘スキルで、自身の与ダメ＋30％（2ターン）。' },
+          { id: 'broken', label: '1凸のブレイク後攻撃力バフが有効', effects: { attack: 20 }, hint: '敵がブレイクしたとき攻撃力＋20％（2ターン）。', minAscension: 1 },
+          { id: 'skillboost', label: '2凸で戦闘スキルダメ＋20％', effects: { damage: 20 }, minAscension: 2, attackKind: 'skill', automatic: true },
+          { id: 'ultimatecrit', label: '必殺技発動時にクリダメ＋40％', effects: { critical: 40 }, attackKind: 'ultimate', automatic: true },
+        ],
+        ex: { stacks: '専用EXの戦闘スキル累積数', effects: [{ effect: 'critical', perStack: 5 }] },
+        source: 'https://game8.jp/madoka-exedra/685844',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Nothing_to_Despair%2C_Ever',
+        note: '戦闘スキル・アビリティはLv10。回復による攻撃力は1回＋5％、最大5回。4凸の追加ターンは行動に関わる効果。一撃の本体ダメージを比較。',
+      }],
+      ['oriko', {
+        name: '美国織莉子（オラクルレイ）',
+        element: 'light',
+        defaultAttackKind: 'ultimate',
+        enemies: { max: 5, damagePerAdditional: 15 },
+        actions: [
+          { id: 'breakbonus', label: '攻撃対象のブレイクボーナスが200％以上', effects: { damage: 30 }, hint: 'アビリティLv10で、その敵への与ダメ＋30％。' },
+          { id: 'broken', label: '1凸のブレイク後攻撃力バフが有効', effects: { attack: 20 }, hint: '敵がブレイクしたとき攻撃力＋20％（2ターン）。', minAscension: 1 },
+          { id: 'ultimateboost', label: '2凸で必殺技ダメ＋50％', effects: { damage: 50 }, minAscension: 2, attackKind: 'ultimate', automatic: true },
+        ],
+        ex: { stacks: '専用EXの必殺技累積数', effects: [{ effect: 'damage', perEnemy: 3 }, { effect: 'attack', perStack: 3 }] },
+        source: 'https://wikiwiki.jp/magidoraon/%E3%80%90%E3%82%AA%E3%83%A9%E3%82%AF%E3%83%AB%E3%83%AC%E3%82%A4%E3%80%91%E7%BE%8E%E5%9B%BD%E7%B9%94%E8%8E%89%E5%AD%90',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Oracle_Ray',
+        note: 'アビリティLv10で敵が2体なら与ダメ＋15％、以後1体増えるごとに＋15％。4凸の追加ターンは行動に関わる効果。一撃の本体ダメージを比較。',
+      }],
+    ]);
+    const builtinBuffers = new Map([
+      ['tsuruno', {
+        name: '由比鶴乃（炎扇斬舞）',
+        source: 'https://game8.jp/madoka-exedra/678610',
+        levelSource: 'https://wiki.puella-magi.net/Tsuruno_Yui_in_Magia_Exedra',
+        exSource: 'https://game8.jp/madoka-exedra/672129',
+        actions: [
+          { id: 'skill', label: '戦闘スキルのバフが有効', effects: { attack: 30 }, hint: '味方全体の攻撃力＋30％・クリ率＋15％。', turns: 2, checked: true },
+          { id: 'special', label: '必殺技のバフが有効', specialEffects: { critical: [15, 16, 17, 18, 19, 20, 21, 22, 23, 25], damage: [15, 16, 17, 18, 19, 20, 21, 22, 23, 25] }, hint: '味方全体に付与。', turns: 2, checked: true },
+          { id: 'ex', label: '専用EX晶花を装備', unscaled: { weakness: 15 }, hint: '味方全体の弱点ダメージ＋15％。4凸の増幅対象外。', checked: false },
+        ],
+        stacks: { max: 3, slot: 'critical', amount: 5, minAscension: 2, label: '2凸クリダメバフの有効スタック', hint: '鶴乃自身がクリティカルするたびに味方全体のクリダメ＋5％。1凸効果込みで3ターン。' },
+        note: '常時のクリ率＋20％と2凸のクリ率＋10％は参考値。一撃の火力は「クリティカル」の設定で比較。',
+      }],
+      ['homura', {
+        name: '眼鏡ほむら（時間停止攻撃）',
+        source: 'https://game8.jp/madoka-exedra/684901',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Time_Stop_Strike',
+        passiveEffects: { attack: 5 },
+        actions: [
+          { id: 'special', label: '必殺技のバフが有効', specialEffects: { ultimate: [40, 41, 42, 43, 44, 45, 46, 47, 48, 50] }, hint: '味方全体に付与。比較する一撃が必殺技のときに反映。', turns: 2, checked: true },
+        ],
+        note: '味方全体の常時攻撃力＋5％に効果量補正を適用する暫定モデル。',
+      }],
+      ['mabayu', {
+        name: '愛生まばゆ（ホロウ・ウーマン）',
+        source: 'https://game8.jp/madoka-exedra/689535',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Hollow_Woman',
+        passiveEffects: { weakness: 20 },
+        actions: [
+          { id: 'skill', label: '比較する味方に戦闘スキルの攻撃力バフが有効', effects: { attack: 50 }, hint: 'カット＆スプライスの対象1人に攻撃力＋50％。', turns: 2, checked: true },
+          { id: 'special', label: '必殺技のバフが有効', effects: { weakness: 20 }, specialEffects: { damage: [15, 16, 17, 18, 19, 20, 21, 22, 23, 25] }, hint: '味方全体に付与。', turns: 2, checked: true },
+          { id: 'cutaway', label: '比較する味方にカットアウトが残っている', effects: { weakness: 30 }, hint: '2凸効果で、カットアウト中の味方の弱点ダメ＋30％。再行動が発動するとカットアウトは解除。', minAscension: 2, checked: true },
+        ],
+        note: '常時の全体弱点ダメ＋20％とカットアウト中の2凸効果に効果量補正を適用する暫定モデル。',
+      }],
+      ['mami', {
+        name: '巴マミ（ティロ・フィナーレ）',
+        source: 'https://game8.jp/madoka-exedra/676839',
+        levelSource: 'https://wiki.puella-magi.net/Mami_Tomoe_in_Magia_Exedra',
+        actions: [
+          { id: 'skill', label: '戦闘スキルのバフが有効', effects: { attack: 20 }, hint: 'ティロ・ボレーで味方全体の攻撃力＋20％。', turns: 2, checked: true },
+          { id: 'special', label: '必殺技のバフが有効', specialEffects: { damage: [30, 31, 32, 33, 34, 35, 36, 37, 38, 40] }, hint: '味方全体に付与。', turns: 2, checked: true },
+          { id: 'ex', label: '専用EX晶花の戦闘スキル効果が有効', unscaled: { weakness: 20 }, hint: 'EXを装備して戦闘スキルを使うと、味方全体の弱点ダメ＋20％。4凸の増幅と継続延長の対象外。', turns: 2, fixedDuration: true, checked: false },
+        ],
+        note: '2凸の味方全体スピード＋20％や、必殺技のMP回復効率は行動・回転に関わる効果。一撃の火力だけを比較。',
+      }],
+      ['newyear-madoka', {
+        name: '晴着まどか（プルウィア☆ノイヤー）',
+        source: 'https://game8.jp/madoka-exedra/684993',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Pluvia%E2%98%86Neujahr',
+        actions: [
+          { id: 'skill', label: '謹賀新年が有効', effects: { critical: 30 }, hint: '戦闘スキルで味方全体に付与。クリダメ＋30％。', turns: 2, checked: true },
+          { id: 'special', label: '必殺技のクリダメバフが有効', specialEffects: { critical: [40, 41, 42, 43, 44, 45, 46, 47, 48, 50] }, hint: '味方全体に付与。', turns: 2, checked: true },
+          { id: 'specialattack', label: '必殺技の攻撃力バフ（1回）が残っている', specialEffects: { attack: [20, 21, 22, 23, 24, 25, 26, 27, 28, 30] }, hint: '必殺技で味方全体に付与。今回の一撃に使う場合にオン。', checked: true },
+          { id: 'assist', label: '援護の攻撃力バフが有効', effects: { attack: 25 }, hint: '自身または味方のクリティカルで魔力が8に達すると援護が発動。味方全体に攻撃力＋25％。', turns: 1, checked: false },
+        ],
+        stacks: { max: 10, slot: 'attack', amount: 2, label: 'まどかの被回復による攻撃力スタック', hint: 'まどかが通常攻撃・戦闘スキル・必殺技・追撃・反撃・援護による回復を受けるたびに、味方全体の攻撃力＋2％。' },
+        note: '光属性への追加の恩恵はクリティカル率。ここでは本体の一撃を比較し、謹賀新年の追加ダメージは別扱い。',
+      }],
+      ['christmas-sayaka', {
+        name: 'クリスマスさやか（ボンナターレ・グラツィオーソ）',
+        source: 'https://game8.jp/madoka-exedra/746005',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku/Buon_Natale_Grazioso',
+        actions: [
+          { id: 'skill', label: '聖夜の輝きが有効', effects: { weakness: 25 }, hint: '戦闘スキルで味方全体に付与。弱点ダメ＋25％。', turns: 2, checked: true },
+          { id: 'sp', label: '比較する一撃の時点でSPが3以上', effects: { damage: 10 }, hint: '聖夜の輝きが有効なら与ダメ＋10％。', requires: 'skill', checked: false },
+          { id: 'ascended', label: '2凸の弱点ダメージ効果', effects: { weakness: 30 }, hint: '聖夜の輝きが有効な味方に弱点ダメ＋30％。', requires: 'skill', minAscension: 2, automatic: true },
+          { id: 'special', label: '必殺技のターン制バフが有効', specialEffects: { attack: [10, 11, 12, 13, 14, 15, 16, 17, 18, 20], damage: [10, 11, 12, 13, 14, 15, 16, 17, 18, 20] }, hint: '味方全体に付与。', turns: 2, checked: true },
+        ],
+        stacks: { max: 3, slot: 'attack', amount: 5, initial: 1, label: '必殺技の累積攻撃力スタック', hint: '必殺技のたびに味方全体の攻撃力＋5％。この累積にはターン制限なし。' },
+        note: 'ターン制の攻撃力バフと累積分を合算。2凸の弱点ダメージ効果にも補正を適用する暫定モデル。',
+      }],
+      ['ui', {
+        name: '環うい（ルーチェ・スペランツァー）',
+        source: 'https://game8.jp/madoka-exedra/712583',
+        levelSource: 'https://wiki.puella-magi.net/Ui_Tamaki_in_Magia_Exedra',
+        actions: [
+          { id: 'skill', label: '戦闘スキルのバフが有効', effects: { damage: 40 }, hint: '味方全体の与ダメ＋40％、闇属性の攻撃はさらに与ダメ＋10％。', turns: 2, checked: true },
+          { id: 'dark', label: '戦闘スキルの闇属性分', effects: { damage: 10 }, hint: '攻撃属性が闇のときに適用。', requires: 'skill', element: 'dark', automatic: true },
+          { id: 'special', label: 'ういにツバメの加護が有効', specialEffects: { attack: [30, 31, 32, 33, 34, 35, 36, 37, 38, 40] }, hint: '必殺技でうい自身に加護を付与。攻撃力バフの対象はうい以外の味方。', turns: 1, checked: true },
+          { id: 'ascended', label: '2凸の弱点ダメージ効果', effects: { weakness: 15 }, hint: 'ういにツバメの加護が有効な間、味方全体の弱点ダメ＋15％。', requires: 'special', minAscension: 2, automatic: true },
+          { id: 'followup', label: '追撃・反撃への常時バフ', effects: { damage: 30 }, hint: '味方全体の追撃・反撃の与ダメ＋30％。比較する一撃が追撃・反撃のときに適用。', attackKind: 'followup', automatic: true },
+        ],
+        note: 'うい以外の味方の本体ダメージを比較。2凸の弱点効果と常時の追撃・反撃効果に補正を適用する暫定モデル。',
+      }],
+      ['christmas-nagisa', {
+        name: 'クリスマスなぎさ（魔法のこびとパレード）',
+        source: 'https://game8.jp/madoka-exedra/847679',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Helpers_on_Parade',
+        actions: [
+          { id: 'skill', label: '戦闘スキルの弱点バフが有効', effects: { weakness: 20 }, hint: '味方全体に弱点ダメ＋20％。', turns: 2, checked: true },
+          { id: 'special', label: '必殺技のバフが有効', specialEffects: { attack: [20, 21, 22, 23, 24, 25, 26, 27, 28, 30] }, hint: '味方全体に攻撃力バフ。攻撃属性が木なら木属性ダメも加算。', turns: 2, checked: true },
+          { id: 'wood', label: '必殺技の木属性分', specialEffects: { damage: [20, 21, 22, 23, 24, 25, 26, 27, 28, 30] }, hint: '木属性の攻撃に適用。', requires: 'special', element: 'wood', automatic: true },
+          { id: 'helper', label: '子分の戦闘スキルダメージバフが有効', effects: { skill: 50 }, hint: 'なぎさの魔力が最大のとき、子分が必殺技を撃つとその味方に戦闘スキルダメ＋50％。', turns: 2, checked: false },
+        ],
+        stacks: { max: 20, slot: 'critical', amount: 2, label: 'クリティカルダメージの累積数', hint: '通常攻撃・戦闘スキル・必殺技で自身か味方がクリティカルすると1スタック、木属性の攻撃なら2。1スタックにつき味方全体のクリダメ＋2％。' },
+        note: '一撃の本体ダメージを比較。子分の効果は発動した味方の戦闘スキルに適用。戦闘スキルや子分による別表示の追加ダメージは別扱い。',
+      }],
+      ['swimsuit-kyoko', {
+        name: '水着杏子（真夏のファイヤーアタック！）',
+        source: 'https://wikiwiki.jp/magidoraon/%E3%80%90%E7%9C%9F%E5%A4%8F%E3%81%AE%E3%83%95%E3%82%A1%E3%82%A4%E3%83%A4%E3%83%BC%E3%82%A2%E3%82%BF%E3%83%83%E3%82%AF%EF%BC%81%E3%80%91%E4%BD%90%E5%80%89%E6%9D%8F%E5%AD%90',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Scorchin%27_Summer_Spike',
+        actions: [
+          { id: 'skill', label: '比較するキオクに激励のビーチボールが有効', effects: { attack: 50 }, hint: '戦闘スキルで杏子自身と味方アタッカーに付与。攻撃力＋50％。', turns: 2, checked: true },
+          { id: 'special', label: '必殺技の与ダメバフが有効', specialEffects: { damage: [30, 30, 31, 31, 32, 33, 34, 36, 38, 40] }, hint: '味方全体に付与。', turns: 2, checked: true },
+          { id: 'charge', label: 'チャージ100％で付く弱点バフが有効', specialEffects: { weakness: [40, 40, 41, 41, 42, 43, 44, 46, 48, 50] }, hint: '杏子がチャージ100％で必殺技を使い、比較する味方アタッカーに弱点バフが残っているときにオン。', requires: 'special', turns: 2, checked: false },
+        ],
+        note: '2凸では敵がブレイクしたときチャージ＋20％。杏子が戦闘スキル・必殺技で付けたバフは、杏子の通常攻撃で最大3ターンまで延長。ビーチボールの攻撃力に補正を適用する暫定モデル。',
+      }],
+      ['sorana', {
+        name: '凪星そらな（アクア・テンペスト）',
+        source: 'https://game8.jp/madoka-exedra/818818',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Aqua_Tempest',
+        passiveEffects: { weakness: 10 },
+        actions: [
+          { id: 'skill', label: '戦闘スキルの攻撃力バフが有効', effects: { attack: 50 }, hint: 'ピュリフィケーションの対象1人に攻撃力＋50％。', turns: 1, checked: true },
+          { id: 'special', label: '必殺技の弱点バフが有効', specialEffects: { weakness: [20, 21, 23, 25, 27, 30, 32, 34, 37, 40] }, hint: '味方全体に付与。', turns: 2, checked: true },
+          { id: 'assist', label: '援護の与ダメバフが有効', effects: { damage: 20 }, hint: 'オーケストレーション中の味方が必殺技を発動すると援護が発動し、味方全体の与ダメ＋20％。', turns: 2, checked: false },
+        ],
+        note: '実測に合わせ、常時の弱点ダメ＋10％は4凸補正込みで＋15％と試算。オーケストレーションやハイドロ・クラスターによる追加ダメージは、本体に続いて発生。',
+      }],
+      ['liz', {
+        name: 'リズ（ロンブル）',
+        source: 'https://game8.jp/madoka-exedra/781375',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_L%27Ombre',
+        actions: [
+          { id: 'skill', label: '戦闘スキルの与ダメバフが有効', effects: { damage: 15 }, hint: 'スピラル・ノワールで味方全体に与ダメ＋15％。', turns: 2, checked: true },
+          { id: 'special', label: '必殺技の弱点・必殺技ダメバフが有効', specialEffects: { weakness: [15, 16, 17, 18, 19, 20, 21, 22, 23, 25], ultimate: [20, 21, 22, 23, 24, 25, 26, 27, 28, 30] }, hint: '味方全体に付与。必殺技ダメは、比較する一撃が必殺技のときに反映。', turns: 2, checked: true },
+          { id: 'specialattack', label: 'アタッカー向けの攻撃力バフが有効', specialEffects: { attack: [20, 21, 22, 23, 24, 25, 26, 27, 28, 30] }, hint: '必殺技でアタッカーの味方に付与。比較する味方がアタッカーで、効果が残っているときにオン。', turns: 1, checked: true },
+          { id: 'magic', label: '魔力5で付く攻撃力バフ（1回）が残っている', effects: { attack: 30 }, hint: '魔力が5に達したとき味方全体の攻撃力＋30％（1回）。', checked: false },
+          { id: 'ex', label: '専用EX晶花の戦闘スキル効果が有効', unscaled: { damage: 20 }, hint: 'EXを装備して戦闘スキルを使うと、味方全体の与ダメ＋20％。表記値で試算。', turns: 2, fixedDuration: true, checked: false },
+        ],
+        note: '属性を問わず味方を強化。闇・光属性の味方の攻撃によるMP回復は、必殺技の回転に関わる効果。',
+      }],
+      ['ashley', {
+        name: 'アシュリー（デンジャラスグロかわカーニバル）',
+        source: 'https://game8.jp/madoka-exedra/815034',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Carnival_Cuddleboom',
+        actions: [
+          { id: 'skill', label: '戦闘スキルの攻撃力バフが有効', effects: { attack: 30 }, hint: '味方全体の攻撃力＋30％・クリ率＋30％。', turns: 2, checked: true },
+          { id: 'plush', label: 'プラッシーチアが有効', effects: { weakness: 10 }, hint: '戦闘スキルで無属性の味方に付与。弱点ダメ＋10％。', element: 'void', turns: 2, checked: true },
+          { id: 'special', label: '必殺技の弱点バフが有効', specialEffects: { weakness: [15, 16, 17, 18, 19, 20, 21, 22, 23, 25] }, hint: '味方全体に付与。無属性の味方には追加の弱点バフ。', turns: 2, checked: true },
+          { id: 'voidweak', label: '必殺技の無属性向け弱点ダメ', specialEffects: { weakness: [10, 10, 11, 11, 12, 12, 13, 14, 14, 15] }, hint: '攻撃属性で「無」を選ぶと適用。', requires: 'special', element: 'void', automatic: true },
+          { id: 'charge', label: 'チャージ100％で付くクリダメバフが有効', specialEffects: { critical: [20, 21, 23, 25, 27, 30, 32, 34, 37, 40] }, hint: '必殺技のチャージ＋10％後に100％なら、味方全体に付与。無属性の味方には追加のクリダメバフ。', requires: 'special', turns: 2, checked: false },
+          { id: 'voidcrit', label: '必殺技の無属性向けクリダメ', specialEffects: { critical: [15, 16, 17, 19, 21, 22, 24, 26, 28, 30] }, hint: '攻撃属性で「無」を選ぶと適用。', requires: 'charge', element: 'void', automatic: true },
+        ],
+        note: '専用EXや2凸で増えるチャージは、クリダメバフの発動条件に関わる。プラッシーチアの弱点バフに効果量補正を適用する暫定モデル。',
+      }],
+    ]);
+    const maxCrystals = 3;
+    const defaultCrystalRank = 'S';
+    const get = (id) => document.getElementById(id);
+    const number = new Intl.NumberFormat('ja-JP', { maximumSignificantDigits: 10 });
+    const signed = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2, signDisplay: 'exceptZero' });
+    const percent = new Intl.NumberFormat('ja-JP', { style: 'percent', maximumFractionDigits: 2 });
+    const buffers = new Map();
+    const pinned = new Map();
+    const savedBuffers = new Map();
+    const temporaryBuffers = new Map();
+    const bufferStoragePrefix = 'madodra.buffer.v1:';
+    const savedAttackers = new Map();
+    const temporaryAttackers = new Map();
+    const attackerStoragePrefix = 'madodra.attacker.v1:';
+    const bufferLibrary = {
+      prefix: bufferStoragePrefix, saved: savedBuffers, temporary: temporaryBuffers, normalize: normalizeSavedBuffer,
+      format: 'madodra-buffer-library', key: 'buffers', filename: 'まどドラ-バッファー保存データ.json',
+      render: renderLibrary, status: showLibraryStatus,
+    };
+    const attackerLibrary = {
+      prefix: attackerStoragePrefix, saved: savedAttackers, temporary: temporaryAttackers, normalize: normalizeSavedAttacker,
+      format: 'madodra-attacker-library', key: 'attackers', filename: 'まどドラ-アタッカー保存データ.json',
+      render: renderAttackerLibrary, status: showAttackerLibraryStatus,
+    };
+    const fourthAscensionEnhancement = 50;
+    const bufferSupportPresets = new Map([
+      ['none', { name: 'なし' }],
+      ['tsuruno', { name: '鶴乃（炎扇斬舞）', enhancement: 30, hint: 'バッファーが装備すると、付与する対象バフの効果量＋30％。4凸の＋50％と足して試算。' }],
+      ['sorana', { name: 'そらな（アクア・テンペスト）', effects: { weakness: 15 }, hint: '味方全体の弱点ダメ＋15％。' }],
+      ['swimsuit-kyoko', { name: '水着杏子（ヘイストアクセル）', effects: { damage: 8 }, hint: 'バッファーが装備すると、味方全体の与ダメ＋8％。' }],
+      ['liz', { name: 'リズ（ロンブル）', effects: { ultimate: 15 }, trigger: '装備したバッファーの必殺技で付いたバフが有効', hint: '装備したバッファーが必殺技を発動すると、味方全体の必殺技ダメ＋15％（1ターン）。表記値で試算。' }],
+      ['ashley', { name: 'アシュリー（デンジャラスグロかわカーニバル）', effects: { weakness: 15 }, trigger: '装備したバッファーの必殺技で付いたバフが有効', hint: '装備したバッファーが必殺技を発動すると、味方全体の弱点ダメ＋15％（2ターン）。表記値で試算。' }],
+      ['custom', { name: '手入力', hint: '効果量アップと、サポアビから味方に直接入るバフを設定。直接のバフには今回の一撃への適用値を入力。' }],
+    ]);
+    let nextId = 1;
+    let attackerExLinked = false;
+    let detailKey = 'current';
+
+    function formatCoefficient(value) {
+      if (value !== 0 && (Math.abs(value) < 0.000001 || Math.abs(value) >= 1e12)) return value.toExponential(5);
+      return number.format(value);
+    }
+
+    function formatRate(multiplier) {
+      return `${signed.format((multiplier - 1) * 100)}%`;
+    }
+
+    function makeElement(key, className, content) {
+      const node = document.createElement(key);
+      if (className) node.className = className;
+      if (content !== undefined) node.textContent = content;
+      return node;
+    }
+
+    get('baseline-fields').innerHTML = slots.map((slot) => `
+      <div class="base-slot ${slot.id}">
+        <div class="slot-name">${slot.name}</div>
+        ${slot.fixed ? '<label><span>基礎倍率％</span><output>100</output></label>' : `
+          <label><span>基礎倍率％</span><input id="${slot.id}-base" type="number" step="any" inputmode="decimal" aria-label="${slot.name}の基礎倍率（％）"></label>`}
+      </div>`).join('');
+    get('existing-buff-fields').innerHTML = bufferSlots.map(({ id, name, color }) => `
+      <label class="base-slot ${color ?? id}"><span class="slot-name">${name}％</span>
+        <input id="${id}-existing" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="比較前の${name}バフ（％）">
+      </label>`).join('');
+    get('builtin-buffer').replaceChildren(...[...builtinBuffers].map(([id, preset]) => {
+      const option = makeElement('option', '', preset.name);
+      option.value = id;
+      return option;
+    }));
+    get('builtin-buffer').value = 'tsuruno';
+    get('attacker-preset').innerHTML = '<option value="">手入力</option>' + [...attackerPresets]
+      .map(([id, preset]) => `<option value="${id}">${preset.name}</option>`).join('');
+    get('attacker-ascension').innerHTML = ascensionNames
+      .map((name, rank) => `<option value="${rank}">${name}</option>`).join('');
+
+    get('crystal-options').innerHTML = crystals.map((crystal) => {
+      const slot = slots.find((slot) => slot.id === crystal.slot);
+      const effectName = crystal.matchesAttack ? '属性ダメ' : slot.name;
+      return `<div class="crystal-choice ${crystal.slot}">
+        <label class="check"><input id="crystal-${crystal.id}" type="checkbox">
+          <span><strong id="crystal-${crystal.id}-name"></strong>
+            <span class="crystal-effect">${effectName}＋<span id="crystal-${crystal.id}-bonus"></span>％${crystal.condition ? '（ブレイク後）' : ''}</span></span>
+        </label>
+        <select id="crystal-${crystal.id}-rank" aria-label="${crystal.name}のランク">
+          ${Object.keys(crystal.bonuses).map((rank) => `<option value="${rank}"${rank === defaultCrystalRank ? ' selected' : ''}>${rank}</option>`).join('')}
+        </select>
+      </div>`;
+    }).join('') + `<div class="crystal-choice">
+      <label class="check"><input id="crystal-ex" type="checkbox">
+        <span><strong>EX晶花</strong><span class="hint">効果と効果量を設定</span></span>
+      </label>
+    </div>`;
+    get('ex-effects').innerHTML = exFields.map((field, index) => `<div class="ex-effect">
+      <select id="ex-${field}-effect" aria-label="EX晶花の効果 ${index + 1}">
+        <option value="">効果を選ぶ</option>
+        ${exEffects.map(({ id, name }) => `<option value="${id}">${name}</option>`).join('')}
+      </select>
+      <input id="ex-${field}-amount" type="number" step="any" min="0" inputmode="decimal" placeholder="効果量％" aria-label="EX晶花の効果量 ${index + 1}（％）">
+    </div>`).join('');
+
+    get('self-effect-fields').innerHTML = buffExpressionFields('self');
+    get('external-effects').innerHTML = externalEffects.map(({ id, name, hint, allowsExpression }) => `
+      <details class="panel attacker-effects">
+        <summary>${name}</summary>
+        <p class="hint" id="${id}-buff-entry-note">${hint}</p>
+        <div class="field-grid buffer-fields">
+          ${allowsExpression ? buffExpressionFields(id) : effectFields(name, (slot) => `id="${id}-${slot}-added"`)}
+        </div>
+        ${id === 'portrait' ? `<details class="attack-details">
+          <summary>固定攻撃力（任意）</summary>
+          <label class="base-attack">ポートレイトの攻撃力（固定値）
+            <input id="portrait-flat-added" type="number" step="any" inputmode="decimal" placeholder="0">
+          </label>
+          <p class="hint">「バトルの仕様」から基礎攻撃力も入力。</p>
+        </details>` : ''}
+      </details>`).join('');
+
+    function readCrystals(attackKind, boostAttack) {
+      const attackElement = get('attack-element').value;
+      const selection = crystals.map((crystal) => {
+        const rank = get(`crystal-${crystal.id}-rank`).value;
+        const suffix = rank === 'S' ? '＋＋' : '＋';
+        const name = `${crystal.matchesAttack ? attackCrystalNames[attackElement] : crystal.name}${suffix}`;
+        const bonus = crystal.bonuses[rank];
+        get(`crystal-${crystal.id}-name`).textContent = crystal.name + suffix;
+        get(`crystal-${crystal.id}-bonus`).textContent = bonus;
+        return { ...crystal, name, bonus, rank };
+      });
+      const exSelected = get('crystal-ex').checked;
+      const selected = selection.filter(({ id }) => get(`crystal-${id}`).checked);
+      const count = selected.length + Number(exSelected);
+      for (const id of [...crystals.map(({ id }) => id), 'ex']) {
+        const input = get(`crystal-${id}`);
+        input.disabled = count >= maxCrystals && !input.checked;
+      }
+      get('crystal-count').textContent = `${count} / ${maxCrystals}枚`;
+      const attributeCrystal = selected.find(({ matchesAttack }) => matchesAttack);
+      get('crystal-note').hidden = !attributeCrystal;
+      get('crystal-note').textContent = attributeCrystal ? `攻撃属性に合わせて「${attributeCrystal.name}」を適用。` : '';
+      get('bravery-settings').hidden = !selected.some(({ id }) => id === 'bravery');
+      get('ex-settings').hidden = !exSelected;
+      const bonuses = {};
+      for (const { slot, bonus, condition } of selected) {
+        if (!condition || get(condition).checked) {
+          bonuses[slot] = (bonuses[slot] ?? 0) + bonus;
+        }
+      }
+      if (exSelected) selected.push({ name: 'EX晶花' });
+      for (const field of exFields) {
+        const effect = exEffects.find(({ id }) => id === get(`ex-${field}-effect`).value);
+        const input = get(`ex-${field}-amount`);
+        input.disabled = !effect;
+        const applies = exSelected && effect && (!effect.attackKind || effect.attackKind === attackKind);
+        const value = applies ? readNumber(input) : 0;
+        const valid = Number.isFinite(value) && value >= 0;
+        input.setAttribute('aria-invalid', String(!valid));
+        if (applies) bonuses[effect.slot] = (bonuses[effect.slot] ?? 0) + (valid ? value : NaN);
+      }
+      const boostCritical = readAddedAmount('boost-critical-added');
+      if (boostAttack !== 0 || boostCritical !== 0) {
+        bonuses.attack = (bonuses.attack ?? 0) + boostAttack;
+        bonuses.critical = (bonuses.critical ?? 0) + boostCritical;
+        selected.push({ name: '晶花ブースト' });
+      }
+      return { selected, bonuses };
+    }
+
+    function effectFields(label, inputAttribute, fields = bufferSlots) {
+      return fields.map((slot) => `
+        <div class="effect ${slot.color ?? slot.id}">
+          <label><span class="slot-name">${slot.name}％</span><input type="number" step="any" inputmode="decimal"
+            aria-label="${label}の${slot.name}（％）" ${inputAttribute(slot.id)} placeholder="0"></label>
+        </div>`).join('');
+    }
+
+    function buffExpressionFields(source) {
+      return bufferSlots.map(({ id, name, color }) => `
+        <div class="effect buff-expression ${color ?? id}">
+          <label for="${source}-${id}-added"><span class="slot-name">${name}％</span></label>
+          <input id="${source}-${id}-added" type="text" autocomplete="off" spellcheck="false" placeholder="0"
+            aria-describedby="${source}-buff-entry-note ${source}-${id}-total">
+          <output class="hint" id="${source}-${id}-total" for="${source}-${id}-added" hidden></output>
+        </div>`).join('');
+    }
+
+    function addBuffer({ name = '', effects = {}, unscaled = {}, limitBreak = false, support, picked = false, builtinId, ascension } = {}) {
+      const id = nextId++;
+      const fallback = `バッファー ${id}`;
+      const card = makeElement('div', 'buffer');
+      card.innerHTML = `
+        <div class="buffer-head">
+          <input class="buffer-name" type="text" aria-label="${fallback}の名前" placeholder="${fallback}">
+          <label class="check"><input class="pick" type="checkbox">編成に入れる</label>
+          <button class="action quiet icon remove-buffer" type="button" aria-label="${fallback}を削除">×</button>
+        </div>
+        <div class="field-grid buffer-fields">${effectFields(`${fallback}の効果量補正前バフ`, (slot) => `data-slot="${slot}"`)}</div>
+        <div class="buffer-tools">
+          <label class="check"><input class="limit-break" type="checkbox" aria-label="${fallback}の4凸 バフ効果＋50％">4凸 バフ効果＋50％</label>
+          <button class="action quiet save-buffer" type="button" aria-label="${fallback}を保存">保存</button>
+        </div>
+        <details class="unscaled-effects">
+          <summary>効果量アップの対象外のバフ</summary>
+          <p class="hint">効果量アップの対象外や補正済みのバフを入力。そのまま加算するよ。</p>
+          <div class="field-grid buffer-fields">${effectFields(`${fallback}の効果量アップ対象外バフ`, (slot) => `data-unscaled="${slot}"`)}</div>
+        </details>
+        <details class="buffer-support">
+          <summary class="support-title">装備サポート</summary>
+          <label class="attribute">サポアビ<select class="support-preset" aria-label="${fallback}の装備サポート">
+            ${[...bufferSupportPresets].map(([key, preset]) => `<option value="${key}">${preset.name}</option>`).join('')}
+          </select></label>
+          <p class="hint">プリセットはサポートアビリティLv10。 <a href="https://game8.jp/madoka-exedra/678266" target="_blank" rel="noopener noreferrer">効果の出典</a></p>
+          <p class="hint support-hint" hidden></p>
+          <label class="check support-condition" hidden><input class="support-triggered" type="checkbox"><span class="support-condition-text"></span></label>
+          <div class="support-custom" hidden>
+            <label class="support-enhancement">付与するバフの効果量アップ％
+              <input class="support-power" type="number" min="0" step="any" inputmode="decimal" placeholder="0">
+            </label>
+            <p class="hint">サポートから味方に直接付くバフ</p>
+            <div class="field-grid buffer-fields">${effectFields(`${fallback}のサポートによるバフ`, (slot) => `data-support="${slot}"`, bufferSupportSlots)}</div>
+          </div>
+        </details>
+        <div class="preset-mount"></div>
+        <p class="hint effective-buffs" hidden></p>
+        <p class="hint card-status" role="status" hidden></p>`;
+      const nameInput = card.querySelector('.buffer-name');
+      const pick = card.querySelector('.pick');
+      const limitInput = card.querySelector('.limit-break');
+      const save = card.querySelector('.save-buffer');
+      const status = card.querySelector('.card-status');
+      const effectiveBuffs = card.querySelector('.effective-buffs');
+      const effectInputs = [...card.querySelectorAll('[data-slot]')];
+      const unscaledInputs = [...card.querySelectorAll('[data-unscaled]')];
+      const supportFields = {
+        preset: card.querySelector('.support-preset'),
+        triggered: card.querySelector('.support-triggered'),
+        power: card.querySelector('.support-power'),
+        effects: [...card.querySelectorAll('[data-support]')],
+        hint: card.querySelector('.support-hint'),
+        condition: card.querySelector('.support-condition'),
+        conditionText: card.querySelector('.support-condition-text'),
+        custom: card.querySelector('.support-custom'),
+        title: card.querySelector('.support-title'),
+      };
+      nameInput.value = name;
+      pick.checked = picked;
+      limitInput.checked = builtinId ? ascension >= 4 : limitBreak;
+      effectInputs.forEach((input) => { input.value = effects[input.dataset.slot] || ''; });
+      unscaledInputs.forEach((input) => { input.value = unscaled[input.dataset.unscaled] || ''; });
+      supportFields.preset.value = support?.id ?? 'none';
+      supportFields.triggered.checked = support?.triggered ?? false;
+      supportFields.power.value = support?.enhancement || '';
+      supportFields.effects.forEach((input) => { input.value = support?.effects?.[input.dataset.support] || ''; });
+      card.querySelector('.buffer-support').open = supportFields.preset.value !== 'none';
+      supportFields.preset.addEventListener('input', () => { supportFields.triggered.checked = false; });
+      card.querySelector('.unscaled-effects').open = Object.values(unscaled).some((value) => value !== 0);
+      pick.setAttribute('aria-label', `${fallback}を編成に入れる`);
+      card.querySelector('.remove-buffer').addEventListener('click', () => {
+        card.remove();
+        buffers.delete(id);
+        for (const [key, members] of pinned) {
+          if (members.includes(id)) pinned.delete(key);
+        }
+        get('add-buffer').focus();
+        render();
+      });
+      const buffer = { id, fallback, nameInput, pick, effectInputs, unscaledInputs, limitInput, save, status, effectiveBuffs, builtinId, ascension, supportFields };
+      if (builtinId) setupBuiltinConditions(card, buffer, builtinBuffers.get(builtinId));
+      save.addEventListener('click', () => saveBuffer(buffer));
+      card.addEventListener('input', () => { status.hidden = true; });
+      buffers.set(id, buffer);
+      get('buffer-cards').append(card);
+      return nameInput;
+    }
+
+    function setupBuiltinConditions(card, buffer, preset) {
+      const mount = card.querySelector('.preset-mount');
+      const { ascension } = buffer;
+      const actions = preset.actions.filter(({ minAscension = 0 }) => ascension >= minAscension);
+      const stacks = ascension >= (preset.stacks?.minAscension ?? 0) ? preset.stacks : undefined;
+      const specialCap = specialLevelCap(ascension);
+      mount.innerHTML = `<details class="preset-conditions" open>
+        <summary>発動条件と出典</summary>
+        <p class="hint">効果量は補正前。戦闘スキル・アビリティはLv10。常時・条件付きのバフにも4凸補正を適用する暫定モデル。</p>
+        <label class="attribute">必殺技Lv <select class="preset-special-level">
+          ${specialLevelOptions(specialCap)}
+        </select></label>
+        <p class="hint preset-special-limit" hidden>この凸段階の上限はLv${specialCap}。現在の必殺技Lvは試算用。</p>
+        <p class="hint preset-special-values"></p>
+        ${actions.map((action) => `<div class="preset-option">
+          ${action.automatic ? `<span class="hint">${action.label}</span>` : `<label class="check"><input type="checkbox" data-preset-action="${action.id}" ${action.checked ? 'checked' : ''}>${action.label}</label>`}
+          <p class="hint">${action.hint} ${action.turns ? `${action.turns + (ascension >= 1 && !action.fixedDuration ? 1 : 0)}ターン。` : ''}</p>
+        </div>`).join('')}
+        ${stacks ? `<div class="preset-option">
+          <label class="attribute">${stacks.label} <select class="preset-stacks">
+            ${Array.from({ length: stacks.max + 1 }, (_, value) => `<option value="${value}">${value}</option>`).join('')}
+          </select></label><p class="hint">${stacks.hint}</p>
+        </div>` : ''}
+        <p class="hint">${preset.note}</p>
+        <p class="hint">保存すると、現在の条件で有効な効果量を保存するよ。</p>
+        <p class="hint"><a href="${preset.source}" target="_blank" rel="noopener noreferrer">スキル・凸効果の出典</a>
+        · <a href="${preset.levelSource}" target="_blank" rel="noopener noreferrer">必殺技Lv別の出典</a>
+        ${preset.exSource ? ` · <a href="${preset.exSource}" target="_blank" rel="noopener noreferrer">EX晶花の出典</a>` : ''}</p>
+      </details>`;
+      const toggles = new Map([...mount.querySelectorAll('[data-preset-action]')].map((input) => [input.dataset.presetAction, input]));
+      const stackInput = mount.querySelector('.preset-stacks');
+      const specialLevel = mount.querySelector('.preset-special-level');
+      const specialLimit = mount.querySelector('.preset-special-limit');
+      const specialSummary = mount.querySelector('.preset-special-values');
+      specialLevel.value = String(specialCap);
+      if (stackInput) stackInput.value = String(stacks.initial ?? 0);
+      for (const input of [...buffer.effectInputs, ...buffer.unscaledInputs]) input.readOnly = true;
+      buffer.limitInput.disabled = true;
+
+      function updatePresetEffects() {
+        const level = Number(specialLevel.value);
+        const attackElement = get('attack-element').value;
+        const attackKind = get('attack-kind').value;
+        specialLimit.hidden = level <= specialCap;
+        const active = [];
+        const activeIds = new Set();
+        const specialValues = [];
+        for (const action of actions) {
+          const prerequisiteMet = !action.requires || activeIds.has(action.requires);
+          const checkbox = toggles.get(action.id);
+          if (checkbox) checkbox.disabled = !prerequisiteMet;
+          const effects = { ...action.effects, ...Object.fromEntries(Object.entries(action.specialEffects ?? {})
+            .map(([id, amounts]) => [id, amounts[level - 1]])) };
+          if (action.specialEffects) {
+            const elementLabel = { wood: '（木属性）', void: '（無属性）' }[action.element] ?? '';
+            specialValues.push(...bufferSlots.filter(({ id }) => effects[id] !== undefined)
+              .map(({ id, name }) => `${name}＋${effects[id]}％${elementLabel}`));
+          }
+          if (prerequisiteMet && (action.automatic || checkbox?.checked)
+            && (!action.element || action.element === attackElement)
+            && (!action.attackKind || action.attackKind === attackKind)) {
+            activeIds.add(action.id);
+            active.push({ effects, unscaled: action.unscaled });
+          }
+        }
+        specialSummary.textContent = specialValues.join('・');
+        const stackBonus = stackInput ? Number(stackInput.value) * stacks.amount : 0;
+        for (const input of buffer.effectInputs) {
+          const id = input.dataset.slot;
+          const passive = preset.passiveEffects?.[id] ?? 0;
+          const initial = passive + (id === stacks?.slot ? stackBonus : 0);
+          const total = active.reduce((sum, action) => sum + (action.effects[id] ?? 0), initial);
+          input.value = total || '';
+        }
+        for (const input of buffer.unscaledInputs) {
+          const id = input.dataset.unscaled;
+          const total = active.reduce((sum, action) => sum + (action.unscaled?.[id] ?? 0), 0);
+          input.value = total || '';
+        }
+      }
+      buffer.updatePresetEffects = updatePresetEffects;
+      buffer.pick.addEventListener('input', () => {
+        if (!buffer.pick.checked) return;
+        for (const peer of buffers.values()) {
+          if (peer.id !== buffer.id && peer.builtinId === buffer.builtinId) peer.pick.checked = false;
+        }
+      });
+      updatePresetEffects();
+      card.querySelector('.unscaled-effects').open = buffer.unscaledInputs.some((input) => input.value !== '');
+    }
+
+    function specialLevelCap(ascension) {
+      return ascension === 5 ? 10 : ascension >= 3 ? 7 : 4;
+    }
+
+    function specialLevelOptions(cap) {
+      return Array.from({ length: 10 }, (_, index) => {
+        const level = index + 1;
+        return `<option value="${level}">${level}${level > cap ? '（試算）' : ''}</option>`;
+      }).join('');
+    }
+
+    function setAttackerSpecialLevel() {
+      const cap = specialLevelCap(Number(get('attacker-ascension').value));
+      const select = get('attacker-special-level');
+      select.innerHTML = specialLevelOptions(cap);
+      select.value = String(cap);
+    }
+
+    function attackerCountSelect(className, label, max, min = 0) {
+      const options = Array.from({ length: max - min + 1 }, (_, index) => {
+        const count = index + min;
+        return `<option value="${count}">${count}</option>`;
+      });
+      return `<label class="attribute">${label} <select class="${className}">${options.join('')}</select></label>`;
+    }
+
+    function attackerChoiceRanges(preset) {
+      return {
+        'attacker-skill-phase': [0, (preset?.skillPhases?.length ?? 1) - 1],
+        'attacker-enemies': [1, preset?.enemies?.max ?? 1],
+        'attacker-stacks': [0, preset?.stacks?.max ?? 0],
+        'attacker-ex-stacks': [0, preset?.ex?.stacks ? 5 : 0],
+      };
+    }
+
+    function writeAttackerEx(preset) {
+      const mount = get('attacker-preset-actions');
+      const enemies = Number(mount.querySelector('.attacker-enemies')?.value ?? 1);
+      const stacks = Number(mount.querySelector('.attacker-ex-stacks')?.value ?? 0);
+      for (const [index, field] of exFields.entries()) {
+        const { effect = '', amount = 0, perEnemy = 0, perStack = 0 } = preset?.ex?.effects[index] ?? {};
+        get(`ex-${field}-effect`).value = effect;
+        get(`ex-${field}-amount`).value = effect ? String(amount + enemies * perEnemy + stacks * perStack) : '';
+      }
+    }
+
+    function setupAttackerPreset() {
+      if (attackerExLinked) {
+        attackerExLinked = false;
+        get('crystal-ex').checked = false;
+        writeAttackerEx();
+      }
+      const preset = attackerPresets.get(get('attacker-preset').value);
+      const attackKind = get('attack-kind');
+      const previousKind = attackKind.value;
+      const specialKinds = get('attacker-special-kinds');
+      const special = preset?.specialAttack;
+      specialKinds.hidden = !special;
+      specialKinds.innerHTML = special ? `<option value="${special.id}">${special.name}</option>` : '';
+      const validPreviousKind = special?.id === previousKind || standardAttackKinds.includes(previousKind);
+      attackKind.value = preset?.defaultAttackKind ?? (validPreviousKind ? previousKind : 'ultimate');
+      const settings = get('attacker-preset-settings');
+      const element = get('attack-element');
+      element.disabled = Boolean(preset);
+      get('use-attacker-ex').hidden = !preset?.ex;
+      settings.hidden = !preset;
+      if (!preset) {
+        get('attacker-preset-actions').replaceChildren();
+        return;
+      }
+      settings.open = true;
+      element.value = preset.element;
+      get('attacker-ascension').value = '0';
+      setAttackerSpecialLevel();
+      const mount = get('attacker-preset-actions');
+      mount.innerHTML = `
+        ${preset.skillPhases ? `<label class="attribute">戦闘スキルの条件 <select class="attacker-skill-phase">
+          ${preset.skillPhases.map(({ label }, index) => `<option value="${index}">${label}</option>`).join('')}
+        </select></label>` : ''}
+        ${preset.enemies ? attackerCountSelect('attacker-enemies', '敵の数', preset.enemies.max, 1) : ''}
+        ${preset.stacks ? attackerCountSelect('attacker-stacks', `${preset.stacks.name}の累積数`, preset.stacks.max) : ''}
+        ${preset.ex?.stacks ? attackerCountSelect('attacker-ex-stacks', preset.ex.stacks, 5) : ''}
+        ${preset.actions.map((action) => `<div class="preset-option">
+          ${action.automatic ? `<span class="hint" data-attacker-passive="${action.id}">${action.label}</span>`
+            : `<label class="check"><input type="checkbox" data-attacker-action="${action.id}" ${action.checked ? 'checked' : ''}>${action.label}</label>`}
+          ${action.hint ? `<p class="hint">${action.hint}</p>` : ''}
+        </div>`).join('')}`;
+      for (const [className, [value]] of Object.entries(attackerChoiceRanges(preset))) {
+        const control = mount.querySelector(`.${className}`);
+        if (control) control.value = String(value);
+      }
+      get('attacker-preset-note').textContent = preset.note;
+      get('attacker-preset-sources').innerHTML = `<a href="${preset.source}" target="_blank" rel="noopener noreferrer">スキル・凸効果</a>
+        · <a href="${preset.levelSource}" target="_blank" rel="noopener noreferrer">必殺技Lv別の効果</a>`;
+    }
+
+    function readAttackerPreset(preset, attackKind, canCrit) {
+      if (!preset) return { effects: {}, baselineWeakness: 0 };
+      const ascension = Number(get('attacker-ascension').value);
+      const level = Number(get('attacker-special-level').value);
+      const mount = get('attacker-preset-actions');
+      const controls = new Map([...mount.querySelectorAll('[data-attacker-action]')].map((input) => [input.dataset.attackerAction, input]));
+      const passives = new Map([...mount.querySelectorAll('[data-attacker-passive]')].map((node) => [node.dataset.attackerPassive, node]));
+      const effects = Object.fromEntries(slots.map(({ id }) => [id, 0]));
+      if (preset.enemies) {
+        const count = Number(mount.querySelector('.attacker-enemies').value);
+        effects.damage += (count - 1) * preset.enemies.damagePerAdditional;
+      }
+      for (const action of preset.actions) {
+        const available = ascension >= (action.minAscension ?? 0) && (!action.attackKind || action.attackKind === attackKind);
+        const input = controls.get(action.id);
+        const passive = passives.get(action.id);
+        if (input) input.disabled = !available;
+        if (passive) passive.hidden = !available;
+        if (!available || (!action.automatic && !input?.checked)) continue;
+        for (const [id, value] of Object.entries(action.effects ?? {})) effects[id] += value;
+        if (action.damageByLevel) effects.damage += action.damageByLevel[level - 1];
+      }
+      if (preset.stacks) {
+        const stacks = Number(mount.querySelector('.attacker-stacks').value);
+        effects.attack += stacks * (preset.stacks.attackPerStack ?? 0);
+        if (stacks > 0 && preset.stacks.attackKinds?.includes(attackKind)) {
+          effects.damage += preset.stacks.baseBonus + stacks * preset.stacks.perStack;
+        }
+        if (canCrit) {
+          effects.critical += stacks * (preset.stacks.criticalPerStack ?? 0);
+          if (stacks === preset.stacks.max) effects.critical += preset.stacks.criticalAtMax ?? 0;
+        }
+      }
+      const active = slots.filter(({ id }) => effects[id])
+        .map(({ id, name }) => `${name} ${signed.format(effects[id])}％`);
+      get('attacker-preset-active').textContent = active.length ? `自己バフ　${active.join(' ／ ')}` : '有効な自己バフなし';
+      const phase = preset.skillPhases?.[Number(mount.querySelector('.attacker-skill-phase')?.value)];
+      const reference = get('attacker-preset-reference');
+      reference.hidden = !phase || attackKind !== 'skill';
+      reference.textContent = phase
+        ? `魔女タワー第15鏡層の実測　${number.format(phase.observed)}（水弱点・クリティカル・晶花なし）`
+        : '';
+      return { effects, baselineWeakness: phase?.weakness ?? 0 };
+    }
+
+    function readNumber(input, emptyIsZero = true) {
+      if (input.validity.badInput) return NaN;
+      return emptyIsZero && input.value === '' ? 0 : input.valueAsNumber;
+    }
+
+    function readBuffAmounts(inputs, fieldKey) {
+      return Object.fromEntries(inputs.map((input) => {
+        const effect = readNumber(input);
+        input.setAttribute('aria-invalid', String(!Number.isFinite(effect)));
+        return [input.dataset[fieldKey], effect];
+      }));
+    }
+
+    function readBufferSettings(buffer) {
+      const fields = buffer.supportFields;
+      const id = fields.preset.value;
+      const custom = id === 'custom';
+      const power = custom ? readNumber(fields.power) : 0;
+      const validPower = Number.isFinite(power) && power >= 0;
+      fields.power.setAttribute('aria-invalid', String(!validPower));
+      return {
+        name: buffer.nameInput.value.trim(),
+        limitBreak: buffer.limitInput.checked,
+        effects: readBuffAmounts(buffer.effectInputs, 'slot'),
+        unscaled: readBuffAmounts(buffer.unscaledInputs, 'unscaled'),
+        support: {
+          id,
+          triggered: Boolean(bufferSupportPresets.get(id)?.trigger && fields.triggered.checked),
+          enhancement: validPower ? power : NaN,
+          effects: custom ? readBuffAmounts(fields.effects, 'support') : {},
+        },
+      };
+    }
+
+    function normalizeBufferSupport(data = { id: 'none' }) {
+      const { id, triggered = false, enhancement = 0 } = data ?? {};
+      const preset = bufferSupportPresets.get(id);
+      if (!preset || typeof triggered !== 'boolean') throw new TypeError('Invalid support preset');
+      if (id !== 'custom') return { id, triggered: Boolean(preset.trigger && triggered), enhancement: 0, effects: {} };
+      if (!Number.isFinite(enhancement) || enhancement < 0) throw new TypeError('Invalid support buff enhancement');
+      const effects = Object.fromEntries(bufferSupportSlots.map(({ id }) => {
+        const value = data.effects?.[id];
+        const amount = value === undefined ? 0 : value;
+        if (!Number.isFinite(amount)) throw new TypeError('Invalid support buff amount');
+        return [id, amount];
+      }));
+      return { id, triggered: false, enhancement, effects };
+    }
+
+    function normalizeSavedBuffer(data) {
+      if (typeof data?.name !== 'string' || !data.name.trim() || typeof data.limitBreak !== 'boolean') {
+        throw new TypeError('Invalid buffer preset');
+      }
+      const readAmounts = (amounts) => Object.fromEntries(bufferSlots.map(({ id }) => {
+        const addedSlot = id === 'damage' || conditionalDamage.some((kind) => kind.id === id);
+        const amount = addedSlot && amounts?.[id] === undefined ? 0 : amounts?.[id];
+        if (!Number.isFinite(amount)) throw new TypeError('Invalid buff amount');
+        return [id, amount];
+      }));
+      const effects = readAmounts(data.effects);
+      const unscaled = readAmounts(data.unscaled);
+      const oldElement = data.effects?.element === undefined ? 0 : data.effects.element;
+      const oldUnscaledElement = data.unscaled?.element === undefined ? 0 : data.unscaled.element;
+      if (!Number.isFinite(oldElement) || !Number.isFinite(oldUnscaledElement)) throw new TypeError('Invalid legacy buff amount');
+      const damageAmounts = [effects.damage, oldElement];
+      const hasMixedSigns = damageAmounts.some((amount) => amount > 0) && damageAmounts.some((amount) => amount < 0);
+      effects.damage = hasMixedSigns ? Math.max(...damageAmounts) : effects.damage + oldElement;
+      unscaled.damage += oldUnscaledElement + (hasMixedSigns ? Math.min(...damageAmounts) : 0);
+      if (!Number.isFinite(effects.damage) || !Number.isFinite(unscaled.damage)) throw new TypeError('Invalid combined buff amount');
+      return { name: data.name.trim(), limitBreak: data.limitBreak, effects, unscaled, support: normalizeBufferSupport(data.support) };
+    }
+
+    function readAttackerSettings(name) {
+      const presetId = get('attacker-preset').value;
+      const preset = attackerPresets.get(presetId);
+      const mount = get('attacker-preset-actions');
+      const choices = Object.fromEntries(Object.entries(attackerChoiceRanges(preset)).map(([key, [min]]) => [
+        key, preset ? Number(mount.querySelector(`.${key}`)?.value ?? min) : min,
+      ]));
+      const actions = preset ? Object.fromEntries([...mount.querySelectorAll('[data-attacker-action]')]
+        .map((input) => [input.dataset.attackerAction, input.checked])) : {};
+      const selfBuffs = Object.fromEntries(bufferSlots.map(({ id }) => [id, get(`self-${id}-added`).value]));
+      const exValues = exFields.map((field) => {
+        const input = get(`ex-${field}-amount`);
+        return {
+          effect: get(`ex-${field}-effect`).value,
+          amount: !input.validity.badInput && input.value === '' ? null : readNumber(input),
+        };
+      });
+      return {
+        name, presetId, element: get('attack-element').value, attackKind: get('attack-kind').value,
+        ascension: preset ? Number(get('attacker-ascension').value) : 0,
+        specialLevel: preset ? Number(get('attacker-special-level').value) : 4,
+        choices, actions, selfBuffs,
+        ex: { equipped: get('crystal-ex').checked, linked: attackerExLinked, values: exValues },
+      };
+    }
+
+    function normalizeSavedAttacker(data) {
+      const { name, presetId, element, attackKind, ascension, specialLevel, ex } = data ?? {};
+      const preset = attackerPresets.get(presetId);
+      if (typeof name !== 'string' || !name.trim() || (presetId !== '' && !preset)
+        || !Object.hasOwn(attackCrystalNames, element)
+        || (!standardAttackKinds.includes(attackKind) && (!preset?.specialAttack || attackKind !== preset.specialAttack.id))
+        || !Number.isInteger(ascension) || ascension < 0 || ascension >= ascensionNames.length
+        || !Number.isInteger(specialLevel) || specialLevel < 1 || specialLevel > 10) {
+        throw new TypeError('Invalid attacker preset');
+      }
+      const choices = Object.fromEntries(Object.entries(attackerChoiceRanges(preset)).map(([key, [min, max]]) => {
+        const value = data.choices?.[key] ?? min;
+        if (!Number.isInteger(value) || value < min || value > max) throw new TypeError('Invalid attacker condition');
+        return [key, value];
+      }));
+      const actions = Object.fromEntries((preset?.actions ?? []).filter(({ automatic }) => !automatic).map(({ id, checked }) => {
+        const active = data.actions?.[id] ?? Boolean(checked);
+        if (typeof active !== 'boolean') throw new TypeError('Invalid attacker action');
+        return [id, active];
+      }));
+      const selfBuffs = Object.fromEntries(bufferSlots.map(({ id }) => {
+        const value = data.selfBuffs?.[id] ?? '';
+        if (typeof value !== 'string' || !Number.isFinite(sumBuffExpression(normalizeBuffExpression(value)))) {
+          throw new TypeError('Invalid self buff');
+        }
+        return [id, value];
+      }));
+      if (typeof ex?.equipped !== 'boolean' || typeof ex.linked !== 'boolean'
+        || (ex.linked && !preset?.ex) || !Array.isArray(ex.values) || ex.values.length !== exFields.length) {
+        throw new TypeError('Invalid attacker EX');
+      }
+      const values = ex.values.map((value) => {
+        const { effect, amount } = value ?? {};
+        if (effect === '') return { effect, amount: null };
+        if (!exEffects.some(({ id }) => id === effect)
+          || (amount !== null && (!Number.isFinite(amount) || amount < 0))) throw new TypeError('Invalid attacker EX effect');
+        return { effect, amount };
+      });
+      return {
+        name: name.trim(), presetId, element: preset?.element ?? element, attackKind, ascension, specialLevel,
+        choices, actions, selfBuffs, ex: { equipped: ex.equipped, linked: ex.linked, values },
+      };
+    }
+
+    function loadSavedLibrary({ prefix, saved, temporary, normalize }) {
+      const stored = new Map();
+      try {
+        const storage = window.localStorage;
+        for (let index = 0; index < storage.length; index++) {
+          const key = storage.key(index);
+          if (!key?.startsWith(prefix)) continue;
+          try {
+            const preset = normalize(JSON.parse(storage.getItem(key)));
+            if (key === prefix + preset.name) stored.set(preset.name, preset);
+          } catch {
+            continue;
+          }
+        }
+      } catch {
+        return false;
+      }
+      saved.clear();
+      for (const [name, preset] of [...stored, ...temporary]) saved.set(name, preset);
+      return true;
+    }
+
+    function loadSavedBuffers() {
+      return loadSavedLibrary(bufferLibrary);
+    }
+
+    function storePreset({ prefix, saved, temporary }, preset) {
+      saved.set(preset.name, preset);
+      try {
+        window.localStorage.setItem(prefix + preset.name, JSON.stringify(preset));
+        temporary.delete(preset.name);
+        return true;
+      } catch {
+        temporary.set(preset.name, preset);
+        return false;
+      }
+    }
+
+    function showLibraryStatus(message) {
+      get('library-status').textContent = message;
+      get('library-status').hidden = !message;
+    }
+
+    function showAttackerLibraryStatus(message) {
+      const status = get('attacker-library-status');
+      status.textContent = message;
+      status.hidden = !message;
+    }
+
+    function renderLibrary(selectedName = get('saved-buffer').value) {
+      const picker = get('saved-buffer');
+      const hint = makeElement('option', '', savedBuffers.size ? '呼び出すバッファーを選択' : '保存したバッファーはまだありません');
+      hint.value = '';
+      const names = [...savedBuffers.keys()].sort((left, right) => left.localeCompare(right, 'ja'));
+      picker.replaceChildren(hint, ...names.map((name) => {
+        const preset = savedBuffers.get(name);
+        const option = makeElement('option', '', preset.limitBreak ? `${name}（4凸補正あり）` : name);
+        option.value = name;
+        return option;
+      }));
+      picker.value = savedBuffers.has(selectedName) ? selectedName : '';
+      picker.disabled = savedBuffers.size === 0;
+      get('recall-buffer').disabled = !picker.value;
+      get('export-buffers').disabled = savedBuffers.size === 0;
+    }
+
+    function saveBuffer(buffer) {
+      const settings = readBufferSettings(buffer);
+      const status = buffer.status;
+      status.hidden = false;
+      if (!settings.name) {
+        status.textContent = '保存する名前を入力してね。';
+        buffer.nameInput.focus();
+        return;
+      }
+      const amounts = [settings.support.enhancement, ...Object.values(settings.effects),
+        ...Object.values(settings.unscaled), ...Object.values(settings.support.effects)];
+      if (amounts.some((value) => !Number.isFinite(value))) {
+        status.textContent = '効果量の入力を確認してね。';
+        return;
+      }
+      loadSavedBuffers();
+      const updated = savedBuffers.has(settings.name);
+      const persisted = storePreset(bufferLibrary, settings);
+      status.textContent = persisted ? (updated ? `${settings.name}の保存内容を更新したよ。` : `${settings.name}を保存したよ。`)
+        : `${settings.name}をこのページに登録したよ。次回も使うにはJSONを書き出してね。`;
+      showLibraryStatus(temporaryBuffers.size ? 'ブラウザに保存できていない項目があるよ。次回用にJSONを書き出してね。' : '');
+      renderLibrary(settings.name);
+      render();
+    }
+
+    function updateAttackerSaveButton() {
+      const name = get('attacker-save-name').value.trim();
+      get('save-attacker').textContent = savedAttackers.has(name) ? '保存を更新' : '保存';
+    }
+
+    function renderAttackerLibrary(selectedName = get('saved-attacker').value) {
+      const picker = get('saved-attacker');
+      const hint = makeElement('option', '', savedAttackers.size ? '呼び出すアタッカーを選択' : '保存したアタッカーはまだありません');
+      hint.value = '';
+      const names = [...savedAttackers.keys()].sort((left, right) => left.localeCompare(right, 'ja'));
+      picker.replaceChildren(hint, ...names.map((name) => {
+        const { presetId, ascension, specialLevel } = savedAttackers.get(name);
+        const caption = presetId ? `${name}（${ascensionNames[ascension]}・必殺技Lv${specialLevel}）` : name;
+        const option = makeElement('option', '', caption);
+        option.value = name;
+        return option;
+      }));
+      picker.value = savedAttackers.has(selectedName) ? selectedName : '';
+      picker.disabled = savedAttackers.size === 0;
+      get('recall-attacker').disabled = !picker.value;
+      get('export-attackers').disabled = savedAttackers.size === 0;
+      updateAttackerSaveButton();
+    }
+
+    function saveAttacker() {
+      const nameInput = get('attacker-save-name');
+      const name = nameInput.value.trim();
+      if (!name) {
+        showAttackerLibraryStatus('保存する名前を入力してね。');
+        nameInput.focus();
+        return;
+      }
+      let settings;
+      try {
+        settings = normalizeSavedAttacker(readAttackerSettings(name));
+      } catch {
+        showAttackerLibraryStatus('自己バフやEX晶花の入力を確認してね。');
+        return;
+      }
+      loadSavedLibrary(attackerLibrary);
+      const updated = savedAttackers.has(name);
+      const persisted = storePreset(attackerLibrary, settings);
+      renderAttackerLibrary(name);
+      showAttackerLibraryStatus(persisted
+        ? (updated ? `${name}の保存内容を更新したよ。` : `${name}を保存したよ。`)
+        : `${name}をこのページに登録したよ。次回も使うにはJSONを書き出してね。`);
+    }
+
+    function recallAttacker(settings) {
+      get('attacker-preset').value = settings.presetId;
+      setupAttackerPreset();
+      get('attack-element').value = settings.element;
+      get('attack-kind').value = settings.attackKind;
+      if (settings.presetId) {
+        get('attacker-ascension').value = String(settings.ascension);
+        setAttackerSpecialLevel();
+        get('attacker-special-level').value = String(settings.specialLevel);
+        const mount = get('attacker-preset-actions');
+        for (const [key, value] of Object.entries(settings.choices)) {
+          const control = mount.querySelector(`.${key}`);
+          if (control) control.value = String(value);
+        }
+        for (const control of mount.querySelectorAll('[data-attacker-action]')) {
+          control.checked = settings.actions[control.dataset.attackerAction];
+        }
+      }
+      for (const [id, expression] of Object.entries(settings.selfBuffs)) get(`self-${id}-added`).value = expression;
+      get('attacker-manual-effects').open = Object.values(settings.selfBuffs).some((value) => value.trim());
+      const crystalSlotsFull = crystals.filter(({ id }) => get(`crystal-${id}`).checked).length >= maxCrystals;
+      const exNeedsSlot = settings.ex.equipped && crystalSlotsFull;
+      get('crystal-ex').checked = settings.ex.equipped && !exNeedsSlot;
+      attackerExLinked = settings.ex.linked;
+      for (const [index, field] of exFields.entries()) {
+        const { effect, amount } = settings.ex.values[index];
+        get(`ex-${field}-effect`).value = effect;
+        get(`ex-${field}-amount`).value = amount === null ? '' : String(amount);
+      }
+      get('attacker-save-name').value = settings.name;
+      renderAttackerLibrary(settings.name);
+      render();
+      showAttackerLibraryStatus(exNeedsSlot
+        ? `${settings.name}を呼び出したよ。晶花を1枚外すと、復元したEXを装備できるよ。`
+        : `${settings.name}を呼び出したよ。`);
+    }
+
+    function exportLibrary({ format, key, filename, saved }) {
+      const backup = { format, version: 1, [key]: [...saved.values()] };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+      const link = makeElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportBuffers() {
+      exportLibrary(bufferLibrary);
+    }
+
+    async function importLibrary(file, library) {
+      let presets;
+      try {
+        const backup = JSON.parse(await file.text());
+        if (backup?.format !== library.format || backup.version !== 1 || !Array.isArray(backup[library.key])) {
+          throw new TypeError('Invalid preset library');
+        }
+        presets = backup[library.key].map(library.normalize);
+      } catch {
+        library.status('保存データを読み込めなかったよ。この欄から書き出したJSONを選んでね。');
+        return;
+      }
+
+      loadSavedLibrary(library);
+      let imported = 0;
+      let persisted = true;
+      for (const preset of presets) {
+        if (library.saved.has(preset.name)) continue;
+        if (!storePreset(library, preset)) persisted = false;
+        imported++;
+      }
+      const skipped = presets.length - imported;
+      library.render();
+      render();
+      const summary = `${imported}件を読み込んだよ。${skipped ? `同じ名前の${skipped}件は保存済みの内容を優先。` : ''}`;
+      library.status(persisted ? summary : `${summary} ブラウザに保存できていない項目は次回用にJSONへ書き出してね。`);
+    }
+
+    function importBuffers(file) {
+      return importLibrary(file, bufferLibrary);
+    }
+
+    function readAddedAmount(id) {
+      const input = get(id);
+      const value = readNumber(input);
+      input.setAttribute('aria-invalid', String(!Number.isFinite(value)));
+      return value;
+    }
+
+    function sumBuffExpression(expression) {
+      // Each term is a percentage, optionally multiplied by an integer stack count.
+      const termPattern = /\s*([+-]?)\s*((?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*%?(?:\s*\*\s*(\d+))?/iy;
+      let total = 0;
+      let position = 0;
+      while (position < expression.length) {
+        termPattern.lastIndex = position;
+        const term = termPattern.exec(expression);
+        if (!term || (position > 0 && !term[1])) return NaN;
+        const [, sign, amount, stacks = '1'] = term;
+        const value = Number(amount) * Number(stacks);
+        total += sign === '-' ? -value : value;
+        position = termPattern.lastIndex;
+      }
+      return total;
+    }
+
+    function readBuffExpression(source, id) {
+      const input = get(`${source}-${id}-added`);
+      const output = get(`${source}-${id}-total`);
+      const expression = normalizeBuffExpression(input.value);
+      const amount = sumBuffExpression(expression);
+      const valid = Number.isFinite(amount);
+      input.setAttribute('aria-invalid', String(!valid));
+      output.hidden = valid && Number.isFinite(Number(expression));
+      output.classList.toggle('error', !valid);
+      output.textContent = valid ? `合計 ${signed.format(amount)}％` : '入力例 20＋15';
+      return amount;
+    }
+
+    function normalizeBuffExpression(value) {
+      return value.normalize('NFKC').replaceAll('×', '*').replaceAll('−', '-').trim();
+    }
+
+    function readFixedAttack() {
+      const baseField = get('base-attack');
+      const baseAttack = readNumber(baseField, false);
+      const validBase = Number.isFinite(baseAttack) && baseAttack > 0;
+      const values = [readAddedAmount('boost-attack-added'), readAddedAmount('portrait-flat-added')];
+      const needsBase = !validBase && values.some((value) => Number.isFinite(value) && value !== 0);
+      const [boost, portrait] = values.map((value) => {
+        if (value === 0) return 0;
+        return validBase ? (value / baseAttack) * 100 : NaN;
+      });
+      baseField.setAttribute('aria-invalid', String(needsBase));
+      get('flat-attack-error').hidden = !needsBase;
+      get('attack-breakdown-note').hidden = !validBase || !values.some((value) => Number.isFinite(value) && value !== 0);
+      return { boost, portrait, needsBase };
+    }
+
+    function readAttackerEffects(damageKind, portraitAttack, presetEffects) {
+      const addedNames = [];
+      const added = Object.fromEntries(slots.map(({ id }) => [id, 0]));
+      for (const { id: source, name, allowsExpression } of [{ id: 'self', name: '自己バフ', allowsExpression: true }, ...externalEffects]) {
+        const effects = Object.fromEntries(bufferSlots.map(({ id }) => [
+          id, allowsExpression ? readBuffExpression(source, id) : readAddedAmount(`${source}-${id}-added`),
+        ]));
+        effects.damage += damageKind ? effects[damageKind] : 0;
+        if (source === 'self') {
+          for (const { id } of slots) effects[id] += presetEffects[id] ?? 0;
+        }
+        if (source === 'portrait') effects.attack += portraitAttack;
+        if (slots.some(({ id }) => effects[id] !== 0)) addedNames.push(name);
+        for (const { id } of slots) added[id] += effects[id];
+      }
+      return { added, addedNames };
+    }
+
+    function readBaseline(damageKind, canCrit = true, presetWeakness = 0) {
+      const conditionalExisting = damageKind ? readNumber(get(`${damageKind}-existing`)) : 0;
+      for (const kind of conditionalDamage) {
+        const input = get(`${kind.id}-existing`);
+        input.setAttribute('aria-invalid', String(kind.id === damageKind && !Number.isFinite(conditionalExisting)));
+      }
+      return slots.map((slot) => {
+        const active = (!slot.toggle || get(slot.toggle).checked) && (slot.id !== 'critical' || canCrit);
+        const baseInput = get(`${slot.id}-base`);
+        const existingInput = get(`${slot.id}-existing`);
+        const base = (slot.fixed ? slot.base : readNumber(baseInput, false)) + readNumber(existingInput);
+        const before = base + (slot.id === 'damage' ? conditionalExisting : 0) + (slot.id === 'weakness' ? presetWeakness : 0);
+        const valid = !active || (Number.isFinite(before) && before > 0);
+        for (const input of [baseInput, existingInput].filter(Boolean)) {
+          input.disabled = !active;
+          input.setAttribute('aria-invalid', String(active && (!Number.isFinite(base) || (before <= 0 && base <= 0))));
+        }
+        return { ...slot, active, before: active ? before : 100, valid };
+      });
+    }
+
+    function readBuffers(attackKind) {
+      return [...buffers.values()].map((buffer) => {
+        buffer.updatePresetEffects?.();
+        const settings = readBufferSettings(buffer);
+        const name = settings.name || buffer.fallback;
+        const { support } = settings;
+        const preset = bufferSupportPresets.get(support.id);
+        const supportFields = buffer.supportFields;
+        supportFields.hint.hidden = !preset.hint;
+        supportFields.hint.textContent = preset.hint ?? '';
+        supportFields.condition.hidden = !preset.trigger;
+        supportFields.conditionText.textContent = preset.trigger ?? '';
+        supportFields.custom.hidden = support.id !== 'custom';
+        supportFields.title.textContent = support.id === 'none' ? '装備サポート' : `装備サポート　${preset.name}`;
+
+        const supportEnhancement = preset.enhancement ?? support.enhancement;
+        const enhancement = (settings.limitBreak ? fourthAscensionEnhancement : 0) + supportEnhancement;
+        const supportEffects = !preset.trigger || support.triggered ? preset.effects ?? support.effects : {};
+        const totals = Object.fromEntries(bufferSupportSlots.map(({ id }) => {
+          const amount = settings.effects[id] ?? 0;
+          // The input contains raw Kioku effects. EX, adjusted amounts and direct support are added separately.
+          const multiplier = amount > 0 ? 1 + enhancement / 100 : 1;
+          return [id, amount * multiplier + (settings.unscaled[id] ?? 0) + (supportEffects[id] ?? 0)];
+        }));
+        const effects = { ...totals, damage: totals.damage + (totals[attackKind] ?? 0) };
+        buffer.pick.setAttribute('aria-label', `${name}を編成に入れる`);
+        buffer.limitInput.setAttribute('aria-label', `${name}の4凸 バフ効果＋50％`);
+        const update = savedBuffers.has(settings.name);
+        buffer.save.textContent = update ? '保存を更新' : '保存';
+        buffer.save.setAttribute('aria-label', update ? `${name}の保存を更新` : `${name}を保存`);
+        const activeEffects = bufferSupportSlots.filter(({ id }) => Number.isFinite(totals[id]) && totals[id] !== 0);
+        const hasSupportEffect = supportEnhancement > 0 || Object.values(supportEffects).some((value) => value !== 0);
+        buffer.effectiveBuffs.hidden = (!settings.limitBreak && !hasSupportEffect) || activeEffects.length === 0;
+        const title = supportEnhancement > 0 ? `補正後（効果量＋${number.format(enhancement)}％）`
+          : hasSupportEffect ? 'サポート込み' : '4凸補正後';
+        buffer.effectiveBuffs.textContent = `${title}　${activeEffects.map(({ id, name }) => `${name} ${signed.format(totals[id])}％`).join(' ／ ')}`;
+        return { id: buffer.id, name, picked: buffer.pick.checked, effects };
+      });
+    }
+
+    function calculate(baseline, members, addedBonuses = {}) {
+      const rows = baseline.map((slot) => {
+        const bufferBonus = members.reduce((sum, member) => sum + member.effects[slot.id], 0);
+        const total = bufferBonus + (addedBonuses[slot.id] ?? 0);
+        const after = slot.active ? slot.before + total : 100;
+        return { ...slot, total, after, relative: slot.active ? after / slot.before : 1 };
+      });
+      const multiplier = rows.reduce((product, row) => product * row.relative, 1);
+      const valid = rows.every((row) => row.valid && row.after >= 0 && Number.isFinite(row.after))
+        && Number.isFinite(multiplier * 100);
+      return { rows, multiplier, valid, name: members.map((member) => member.name).join(' ＋ ') };
+    }
+
+    function renderComparisonList(target, entries, removable) {
+      const list = get(target);
+      const focusedKey = list.contains(document.activeElement) ? document.activeElement.dataset.open : undefined;
+      list.replaceChildren(...entries.map(([key, result]) => {
+        const item = makeElement('li');
+        const row = makeElement('button', 'result-row');
+        row.type = 'button';
+        row.dataset.open = key;
+        row.setAttribute('aria-pressed', String(key === detailKey));
+        const rateClass = result.valid && result.multiplier < 1 ? 'row-rate down' : 'row-rate up';
+        row.append(makeElement('span', 'row-name', result.name), makeElement('span', rateClass, result.valid ? formatRate(result.multiplier) : '—'));
+        item.append(row);
+        if (removable) {
+          const remove = makeElement('button', 'action quiet icon', '×');
+          remove.type = 'button';
+          remove.dataset.unpin = key;
+          remove.setAttribute('aria-label', `${result.name}を比較から外す`);
+          item.append(remove);
+        }
+        return item;
+      }));
+      if (focusedKey) list.querySelector(`[data-open="${focusedKey}"]`)?.focus({ preventScroll: true });
+    }
+
+    function renderBreakdown(result) {
+      get('current-detail').hidden = detailKey === 'current';
+      get('detail-name').textContent = result.name || '現在の編成';
+      get('breakdown-rows').replaceChildren(...result.rows.map((slot) => {
+        const row = makeElement('tr', slot.id);
+        const heading = makeElement('th', 'slot-name', slot.name);
+        heading.scope = 'row';
+        const total = Number.isFinite(slot.total) ? `${slot.total > 0 ? '+' : ''}${formatCoefficient(slot.total)}%` : '—';
+        const applied = slot.active ? total : `${total}（無効）`;
+        row.append(heading, makeElement('td', slot.active ? '' : 'muted', applied));
+        for (const value of [slot.before, slot.after, slot.relative]) {
+          const suffix = row.children.length === 4 ? '倍' : '%';
+          row.append(makeElement('td', '', result.valid ? formatCoefficient(value) + suffix : '—'));
+        }
+        return row;
+      }));
+      const ratios = result.rows.map((slot) => `(${formatCoefficient(slot.after)} ÷ ${formatCoefficient(slot.before)})`);
+      get('formula').textContent = result.valid
+        ? `${ratios.join(' × ')} ≈ ${formatCoefficient(result.multiplier)}倍（${formatRate(result.multiplier)}）`
+        : '倍率を計算できるよう、条件とバフ量を見直してね。';
+    }
+
+    function compareAllocation(result) {
+      const eligible = result.rows.filter((slot) => slot.active);
+      const total = eligible.reduce((sum, slot) => sum + slot.total, 0);
+      const show = result.valid && Number.isFinite(total) && eligible.every((slot) => slot.total >= 0);
+      get('allocation-results').hidden = !show;
+      const note = get('allocation-note');
+      if (!show) {
+        note.textContent = '有効な各枠の合計バフ量が0％以上のとき、配分を比較できるよ。';
+        return;
+      }
+      // The product is largest when extra buffs bring the lowest eligible multipliers up together.
+      const sorted = eligible.map((slot) => slot.before).sort((left, right) => left - right);
+      let remaining = total;
+      let level = sorted[0];
+      let count = 1;
+      for (const next of sorted.slice(1)) {
+        const cost = (next - level) * count;
+        if (remaining < cost) break;
+        remaining -= cost;
+        level = next;
+        count++;
+      }
+      level += remaining / count;
+      const equal = sorted.reduce((product, base) => product * ((base + total / sorted.length) / base), 1);
+      const best = sorted.reduce((product, base) => product * (Math.max(level, base) / base), 1);
+      if (![equal, best].every((multiplier) => Number.isFinite(multiplier * 100))) {
+        get('allocation-results').hidden = true;
+        note.textContent = '配分後の倍率が計算できる範囲を超えたよ。';
+        return;
+      }
+      get('own-allocation').textContent = formatRate(result.multiplier);
+      get('even-allocation').textContent = formatRate(equal);
+      get('best-allocation').textContent = formatRate(best);
+      const distribution = eligible.map((slot) => `${slot.name} ${signed.format(Math.max(level - slot.before, 0))}％`);
+      note.textContent = `有効な合計 ${formatCoefficient(total)}％を配分。最大になる配分は ${distribution.join(' ／ ')}。`;
+    }
+
+    function render() {
+      const attackKind = get('attack-kind').value;
+      const damageKind = conditionalDamage.find((kind) => kind.id === attackKind)?.id;
+      const preset = attackerPresets.get(get('attacker-preset').value);
+      if (attackerExLinked) writeAttackerEx(preset);
+      get('attacker-ex-linked').hidden = !attackerExLinked;
+      const canCrit = preset?.specialAttack?.id === attackKind ? preset.specialAttack.critical : true;
+      get('critical-condition').hidden = !canCrit;
+      const { effects: presetEffects, baselineWeakness } = readAttackerPreset(preset, attackKind, canCrit);
+      const fixedAttack = readFixedAttack();
+      const { added, addedNames } = readAttackerEffects(damageKind, fixedAttack.portrait, presetEffects);
+      const baseline = readBaseline(damageKind, canCrit, baselineWeakness);
+      const invalid = baseline.filter((slot) => !slot.valid);
+      get('base-error').hidden = !invalid.length;
+      get('base-error').textContent = invalid.length
+        ? `${invalid.map((slot) => slot.name).join('・')}の基礎倍率と比較前のバフを確認してね。適用前倍率は0％より大きい値が必要。` : '';
+
+      const entries = readBuffers(attackKind);
+      const picked = entries.filter((entry) => entry.picked);
+      const { selected, bonuses } = readCrystals(attackKind, fixedAttack.boost);
+      const extraBonuses = Object.fromEntries(slots.map(({ id }) => [id, (bonuses[id] ?? 0) + added[id]]));
+      const bufferOnly = calculate(baseline, picked);
+      const crystalOnly = calculate(baseline, [], bonuses);
+      const attackerOnly = calculate(baseline, [], added);
+      const extraSources = [...(selected.length ? ['晶花'] : []), ...addedNames];
+      const current = extraSources.length ? calculate(baseline, picked, extraBonuses) : bufferOnly;
+      const currentKey = picked.map((entry) => entry.id).join('-');
+      const singles = entries.map((entry) => [`s${entry.id}`, calculate(baseline, [entry], extraBonuses)]);
+      const byId = new Map(entries.map((entry) => [entry.id, entry]));
+      const groups = [...pinned].map(([key, ids]) => [key, calculate(baseline, ids.map((id) => byId.get(id)), extraBonuses)]);
+      const results = new Map([...singles, ...groups]);
+      if (!results.has(detailKey)) detailKey = 'current';
+
+      get('score-title').textContent = ['現在の編成', ...extraSources].join('＋');
+      get('current-names').textContent = current.name || '編成に入れたバッファーなし';
+      get('current-rate').textContent = current.valid ? formatRate(current.multiplier) : '—';
+      get('current-rate').classList.toggle('up', current.valid && current.multiplier >= 1);
+      get('current-rate').classList.toggle('down', current.valid && current.multiplier < 1);
+      get('current-multiplier').textContent = current.valid ? `基準の ${formatCoefficient(current.multiplier)}倍` : '';
+      get('group-error').hidden = current.valid;
+      get('group-error').textContent = fixedAttack.needsBase ? '「バトルの仕様」で基礎攻撃力を入力してね。' : 'バトルの仕様や追加効果の入力を確認してね。';
+      for (const [id, result] of [['buffer-only', bufferOnly], ['crystal-only', crystalOnly], ['attacker-only', attackerOnly], ['combined', current]]) {
+        get(id).textContent = result.valid ? percent.format(result.multiplier) : '—';
+      }
+      get('attacker-outcome').hidden = addedNames.length === 0;
+      get('attacker-outcome-label').textContent = addedNames.length === 1 ? `${addedNames[0]}のみ` : '入力したバフのみ';
+      get('combined-label').textContent = addedNames.length ? 'すべて適用' : '両方適用';
+      get('comparison-basis').hidden = extraSources.length === 0;
+      get('comparison-basis').textContent = `単体・組み合わせの一覧にも、設定した${extraSources.join('と')}を適用。`;
+      const detailEffects = selected.map(({ name, rank }) => rank ? `${name}（${rank}）` : name);
+      if (addedNames.length) detailEffects.push(`今回追加の${addedNames.join('・')}`);
+      get('detail-crystals').hidden = detailEffects.length === 0;
+      get('detail-crystals').textContent = detailEffects.join(' ／ ');
+      const pinButton = get('pin-group');
+      const alreadyPinned = pinned.has(`g${currentKey}`);
+      pinButton.disabled = picked.length < 2 || alreadyPinned || !current.valid;
+      pinButton.textContent = alreadyPinned ? '比較に追加済み' : '比較に追加';
+      get('pin-hint').textContent = picked.length < 2
+        ? '2人以上を編成に入れると、組み合わせを比較に追加できる。'
+        : '同じ枠の効果を足してから、一撃の上昇率を計算。';
+      get('buffer-empty').hidden = entries.length !== 0;
+      get('single-empty').hidden = singles.length !== 0;
+      get('group-empty').hidden = groups.length !== 0;
+      renderComparisonList('single-list', singles, false);
+      renderComparisonList('group-list', groups, true);
+      const detail = results.get(detailKey) ?? current;
+      renderBreakdown(detail);
+      compareAllocation(detail);
+    }
+
+    function loadExample(example) {
+      buffers.clear();
+      pinned.clear();
+      nextId = 1;
+      detailKey = 'current';
+      get('buffer-cards').replaceChildren();
+      for (const section of ['existing-buffs', 'self-effect-fields', 'boost-settings', 'external-effects']) {
+        for (const input of get(section).querySelectorAll('input')) input.value = '';
+      }
+      get('attack-element').value = 'water';
+      get('attack-kind').value = 'ultimate';
+      get('attacker-preset').value = '';
+      setupAttackerPreset();
+      get('attacker-save-name').value = '';
+      showAttackerLibraryStatus('');
+      updateAttackerSaveButton();
+      get('existing-buffs').open = example;
+      get('builtin-status').hidden = true;
+      get('builtin-ascension').value = '0';
+      get('bravery-active').checked = false;
+      get('crystal-ex').checked = false;
+      for (const field of exFields) {
+        get(`ex-${field}-effect`).value = '';
+        get(`ex-${field}-amount`).value = '';
+      }
+      crystals.forEach(({ id }) => {
+        get(`crystal-${id}`).checked = false;
+        get(`crystal-${id}-rank`).value = defaultCrystalRank;
+      });
+      slots.forEach((slot) => {
+        if (slot.toggle) get(slot.toggle).checked = true;
+        if (!slot.fixed) get(`${slot.id}-base`).value = slot.base;
+      });
+      if (example) {
+        get('attack-existing').value = '100';
+        addBuffer({ name: 'バッファーA', effects: { attack: 50 }, picked: true });
+        addBuffer({ name: 'バッファーB', effects: { damage: 50 }, picked: true });
+        addBuffer({ name: 'バッファーC', effects: { weakness: 50 } });
+      }
+      render();
+    }
+
+    function recallBuiltin(ascensions) {
+      const builtinId = get('builtin-buffer').value;
+      const preset = builtinBuffers.get(builtinId);
+      if (!preset) return;
+      let added = false;
+      for (const ascension of ascensions) {
+        if ([...buffers.values()].some((buffer) => buffer.builtinId === builtinId && buffer.ascension === ascension)) continue;
+        addBuffer({ name: `${preset.name} ${ascensionNames[ascension]}`, builtinId, ascension });
+        added = true;
+      }
+      const status = get('builtin-status');
+      status.hidden = false;
+      const ranks = ascensions.map((ascension) => ascensionNames[ascension]).join('と');
+      status.textContent = added ? `${ranks}を呼び出したよ。各カードでバフの有効状態を変更できる。` : `このキオクの${ranks}は呼び出し済み。`;
+      render();
+    }
+
+    get('conditions').addEventListener('input', render);
+    get('crystal-options').addEventListener('input', render);
+    get('bravery-settings').addEventListener('input', render);
+    get('ex-settings').addEventListener('input', render);
+    get('ex-effects').addEventListener('input', () => { attackerExLinked = false; });
+    get('use-attacker-ex').addEventListener('click', () => {
+      const preset = attackerPresets.get(get('attacker-preset').value);
+      if (!preset?.ex) return;
+      attackerExLinked = Boolean(preset.ex.stacks || preset.enemies);
+      writeAttackerEx(preset);
+      render();
+    });
+    get('boost-settings').addEventListener('input', render);
+    get('attacker-preset').addEventListener('input', setupAttackerPreset);
+    get('attacker-ascension').addEventListener('input', setAttackerSpecialLevel);
+    get('attacker-effects').addEventListener('input', render);
+    get('attacker-save-name').addEventListener('input', updateAttackerSaveButton);
+    get('save-attacker').addEventListener('click', saveAttacker);
+    get('saved-attacker').addEventListener('change', () => {
+      get('recall-attacker').disabled = !get('saved-attacker').value;
+    });
+    get('recall-attacker').addEventListener('click', () => {
+      const settings = savedAttackers.get(get('saved-attacker').value);
+      if (settings) recallAttacker(settings);
+    });
+    get('export-attackers').addEventListener('click', () => exportLibrary(attackerLibrary));
+    get('import-attackers').addEventListener('click', () => get('attacker-backup-file').click());
+    get('attacker-backup-file').addEventListener('change', async (event) => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (file) await importLibrary(file, attackerLibrary);
+    });
+    get('external-effects').addEventListener('input', render);
+    get('buffer-cards').addEventListener('input', render);
+    get('recall-builtin').addEventListener('click', () => recallBuiltin([0, 4]));
+    get('recall-builtin-rank').addEventListener('click', () => {
+      recallBuiltin([Number(get('builtin-ascension').value)]);
+    });
+    get('saved-buffer').addEventListener('change', () => {
+      get('recall-buffer').disabled = !get('saved-buffer').value;
+    });
+    get('recall-buffer').addEventListener('click', () => {
+      const name = get('saved-buffer').value;
+      const preset = savedBuffers.get(name);
+      if (!preset) return;
+      addBuffer(preset).focus();
+      showLibraryStatus(`${name}を呼び出したよ。`);
+      render();
+    });
+    get('export-buffers').addEventListener('click', exportBuffers);
+    get('import-buffers').addEventListener('click', () => get('buffer-backup-file').click());
+    get('buffer-backup-file').addEventListener('change', async (event) => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (file) await importBuffers(file);
+    });
+    window.addEventListener('storage', (event) => {
+      let changed = false;
+      for (const library of [bufferLibrary, attackerLibrary]) {
+        if ((event.key === null || event.key.startsWith(library.prefix)) && loadSavedLibrary(library)) {
+          library.render();
+          changed = true;
+        }
+      }
+      if (changed) render();
+    });
+    get('load-example').addEventListener('click', () => loadExample(true));
+    get('clear-inputs').addEventListener('click', () => loadExample(false));
+    get('add-buffer').addEventListener('click', () => {
+      addBuffer().focus();
+      render();
+    });
+    get('pin-group').addEventListener('click', () => {
+      const ids = [...buffers.values()].filter((buffer) => buffer.pick.checked).map((buffer) => buffer.id);
+      if (ids.length < 2) return;
+      const key = `g${ids.join('-')}`;
+      pinned.set(key, ids);
+      render();
+      get('group-list').querySelector(`[data-open="${key}"]`).focus();
+    });
+    get('current-detail').addEventListener('click', () => {
+      detailKey = 'current';
+      render();
+      get('breakdown').querySelector('summary').focus();
+    });
+    for (const id of ['single-list', 'group-list']) {
+      get(id).addEventListener('click', (event) => {
+        const choice = event.target.closest('[data-open]');
+        const remove = event.target.closest('[data-unpin]');
+        if (choice) {
+          detailKey = choice.dataset.open;
+          get('breakdown').open = true;
+        } else if (remove) {
+          pinned.delete(remove.dataset.unpin);
+        } else {
+          return;
+        }
+        render();
+        if (remove) (get('group-list').querySelector('[data-open]') ?? get('breakdown').querySelector('summary')).focus();
+      });
+    }
+    if (!loadSavedBuffers()) showLibraryStatus('ブラウザ保存が使えない場合は、JSONで保存と読み込みができるよ。');
+    renderLibrary();
+    loadExample(false);
+    if (!loadSavedLibrary(attackerLibrary)) showAttackerLibraryStatus('ブラウザ保存が使えない場合は、JSONで保存と読み込みができるよ。');
+    renderAttackerLibrary();
+  </script>
+</body>
+</html>
