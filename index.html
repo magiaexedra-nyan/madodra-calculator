@@ -561,7 +561,7 @@
     const bufferSupportSlots = [...bufferSlots, followupDamage];
     const externalEffects = [
       { id: 'portrait', name: 'ポートレイト', hint: '装備効果のうち、比較する一撃に有効な値を入力。' },
-      { id: 'support', name: 'サポートアビリティ', hint: '装備条件や発動条件を満たした効果量を入力。複数の効果は各欄に合計を入力。' },
+      { id: 'support', name: 'サポートアビリティ', hint: 'プリセット以外の効果は、装備条件や発動条件を満たす分を下の欄に入力。' },
       { id: 'other', name: 'その他バフ', hint: '比較する一撃に有効なバフを入力。同じ種類なら20＋15で35％、5×3で15％。', allowsExpression: true },
     ];
     const attackCrystalNames = { water: '激流', fire: '業火', wood: '聖樹', light: '光輝', dark: '混沌', void: '虚空' };
@@ -576,6 +576,7 @@
       ...slots.map(({ id, name }) => ({ id, name, slot: id })),
       ...[...conditionalDamage, followupDamage].map(({ id, name }) => ({ id, name, slot: 'damage', attackKind: id })),
       { id: 'followup-critical', name: '追撃クリダメ', slot: 'critical', attackKind: 'followup' },
+      { id: 'ultimate-weakness', name: '必殺技の弱点ダメ', slot: 'weakness', attackKind: 'ultimate' },
     ];
     const exFields = ['first', 'second'];
     const ascensionNames = ['無凸', '1凸', '2凸', '3凸', '4凸', '完凸'];
@@ -649,6 +650,112 @@
         source: 'https://wikiwiki.jp/magidoraon/%E3%80%90%E3%82%AA%E3%83%A9%E3%82%AF%E3%83%AB%E3%83%AC%E3%82%A4%E3%80%91%E7%BE%8E%E5%9B%BD%E7%B9%94%E8%8E%89%E5%AD%90',
         levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Oracle_Ray',
         note: 'アビリティLv10で敵が2体なら与ダメ＋15％、以後1体増えるごとに＋15％。4凸の追加ターンは行動に関わる効果。一撃の本体ダメージを比較。',
+      }],
+      ['kaiten-homura', {
+        name: '廻天ほむら（金属体への変換と投擲）',
+        element: 'fire',
+        defaultAttackKind: 'ultimate',
+        specialAttack: { id: 'metal-monsoon', name: '降り注ぐ金属体', critical: true },
+        stacks: { name: '火属性攻撃による攻撃力', max: 10, attackPerStack: 3 },
+        secondaryStacks: { name: '降り注ぐ金属体の与ダメ', max: 5, attackKinds: ['metal-monsoon'], perStack: 5 },
+        actions: [
+          { id: 'field', label: '自身の火属性フィールドが有効', effects: { damage: 30 }, hint: '火属性の与ダメ＋30％。' },
+          { id: 'skillweakness', label: '戦闘スキルの弱点ダメバフが有効', effects: { weakness: 30 }, hint: '戦闘スキルLv10で弱点ダメ＋30％（3ターン）。' },
+          { id: 'feather', label: '必殺技発動時に残焔の羽根がある', effects: { critical: 20 }, hint: '必殺技のクリダメ＋20％。専用EXの弱点ダメもこの条件に連動。', attackKind: 'ultimate' },
+          { id: 'broken', label: '1凸のブレイク後攻撃力バフが有効', effects: { attack: 20 }, hint: '敵がブレイクしたとき攻撃力＋20％（2ターン）。', minAscension: 1 },
+          { id: 'ultimatefield', label: '2凸かつ自身の火属性フィールド中は必殺技ダメ＋30％', effects: { damage: 30 }, minAscension: 2, attackKind: 'ultimate', requiresAction: 'field', automatic: true },
+          { id: 'metalboost', label: '4凸で降り注ぐ金属体のダメージ＋50％', effects: { damage: 50 }, minAscension: 4, attackKind: 'metal-monsoon', automatic: true },
+          { id: 'metalbuff', label: '必殺技で付く降り注ぐ金属体の強化が有効', damageByLevel: [40, 41, 42, 43, 44, 45, 46, 47, 48, 50], hint: '必殺技のあと、バフが残っている一撃でオン（2ターン）。', attackKind: 'metal-monsoon' },
+        ],
+        ex: { effects: [{ effect: 'attack', amount: 10 }, { effect: 'ultimate-weakness', amount: 20, requiresAction: 'feather' }] },
+        source: 'https://wikiwiki.jp/magidoraon/【金属体への変換と投擲】暁美ほむら',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Metallicized_Projectile',
+        note: '戦闘スキル・アビリティはLv10。降り注ぐ金属体は特殊ダメージとして個別に比較し、クリティカルの有無は実測に合わせて選択。敵に付く火属性被ダメージ増加と必殺技のランダム追加ヒットは別扱い。',
+      }],
+      ['sumire', {
+        name: '夜明すみれ（フローラル・アイアンスパイク）',
+        element: 'wood',
+        defaultAttackKind: 'ultimate',
+        stacks: { name: '木属性攻撃によるクリダメ', max: 10, criticalPerStack: 2 },
+        actions: [
+          { id: 'field', label: '木属性フィールドの与ダメが一撃に有効', effects: { damage: 30 }, hint: '木属性の与ダメ＋30％。' },
+          { id: 'ultimatefield', label: '必殺技発動時に自身の木属性フィールドがある', effects: { damage: 50 }, hint: '必殺技ダメ＋50％。発動時にフィールドのストックを消費。', attackKind: 'ultimate' },
+          { id: 'skillattack', label: '強化戦闘スキルの攻撃力バフが有効', effects: { attack: 40 }, hint: 'ヴァイオレット・スイングLv10で攻撃力＋40％（1回）。' },
+          { id: 'skilldamage', label: '強化戦闘スキルの与ダメバフが有効', effects: { damage: 30 }, hint: 'ヴァイオレット・スイングLv10で与ダメ＋30％（2ターン、2凸で3ターン）。' },
+          { id: 'broken', label: '1凸のブレイク後攻撃力バフが有効', effects: { attack: 20 }, hint: '敵がブレイクしたとき攻撃力＋20％（2ターン）。', minAscension: 1 },
+          { id: 'ultimatecrit', label: '必殺技発動時にクリダメ＋30％', effects: { critical: 30 }, attackKind: 'ultimate', automatic: true },
+        ],
+        ex: { effects: [] },
+        source: 'https://wikiwiki.jp/magidoraon/【フローラル・アイアンスパイク】夜明すみれ',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Floral_Ironspike',
+        note: '必殺技のフィールド消費に合わせ、発動時の必殺技ダメ＋50％と、一撃に有効な木属性与ダメ＋30％を個別に選択。専用EXはクリ率・被ダメ軽減・スピードの効果で、一撃の倍率への加算なし。',
+      }],
+      ['swimsuit-iroha', {
+        name: '水着いろは（エヴォルツィオーネ・プレゼンテ）',
+        element: 'water',
+        defaultAttackKind: 'ultimate',
+        stacks: { name: '水属性攻撃によるクリダメ', max: 10, criticalPerStack: 2 },
+        secondaryStacks: { name: '追撃で付く攻撃力・弱点ダメ', max: 5, attackPerStack: 5, weaknessPerStack: 5 },
+        actions: [
+          { id: 'field', label: '自身の水属性フィールドが有効', effects: { damage: 30 }, hint: '追撃で発動。水属性の与ダメ＋30％。' },
+          { id: 'skillcritical', label: '戦闘スキルのクリダメバフが有効', effects: { critical: 20 }, hint: 'フレッチェ・マリーナLv10でクリダメ＋20％（2ターン）。' },
+          { id: 'floatbuff', label: 'マジカルフロート中の必殺技で付いた与ダメバフが有効', damageByLevel: [20, 21, 22, 23, 24, 25, 26, 27, 28, 30], hint: '必殺技のあと、与ダメバフが残っている一撃でオン（2ターン）。' },
+          { id: 'broken', label: '1凸のブレイク後攻撃力バフが有効', effects: { attack: 20 }, hint: '敵がブレイクしたとき攻撃力＋20％（2ターン）。', minAscension: 1 },
+          { id: 'followup', label: '2凸で追撃ダメ＋15％', effects: { damage: 15 }, minAscension: 2, attackKind: 'followup', automatic: true },
+          { id: 'exchase', label: '専用EXの追撃後クリダメバフが有効', hint: '自分の追撃後にクリダメ＋10％（2ターン）。専用EXを入力して装備すると反映。' },
+        ],
+        ex: { effects: [{ effect: 'critical', amount: 10, requiresAction: 'exchase' }] },
+        source: 'https://wikiwiki.jp/magidoraon/【エヴォルツィオーネ・プレゼンテ】環いろは',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Evoluzione_Presente',
+        note: '戦闘スキル・アビリティはLv10。水属性攻撃によるクリダメは最大10回、追撃で付く攻撃力・弱点ダメは最大5回。どちらも比較する一撃の前から有効な数を選択。',
+      }],
+      ['anomalia-sayaka', {
+        name: 'アノマリアさやか（ヴェヌスタ・ディソナンツァ）',
+        element: 'void',
+        defaultAttackKind: 'skill',
+        skillPhases: [
+          { label: '通常（SP1）', reference: '通常の戦闘スキルLv10は本体180％。最大HPの5％を消費。' },
+          { label: 'トランス（SP2）', reference: 'トランスの戦闘スキルLv10は本体200％。最大HPの15％を消費。' },
+          { label: 'トランス＋（SP3）', reference: 'トランス＋の戦闘スキルLv10は本体220％。最大HPの30％を消費。' },
+        ],
+        stacks: { name: '無属性攻撃で付く与ダメ', max: 10, perStack: 3 },
+        secondaryStacks: { name: 'HP消費で付く攻撃力', max: 10, attackPerStack: 2 },
+        extraStacks: [
+          { id: 'skill-ultimate', name: '戦闘スキルで付く必殺技ダメ', max: 15, attackKinds: ['ultimate'], perStack: 2 },
+          { id: 'chase-ultimate', name: '追撃で付く必殺技ダメ', max: 10, attackKinds: ['ultimate'], perStack: 2 },
+        ],
+        actions: [
+          { id: 'field', label: '自身の無属性フィールドが有効', effects: { damage: 30 }, hint: '無属性の与ダメ＋30％。' },
+          { id: 'broken', label: '1凸のブレイク後攻撃力バフが有効', effects: { attack: 20 }, hint: '敵がブレイクしたとき攻撃力＋20％（2ターン）。', minAscension: 1 },
+          { id: 'ultimatefield', label: '2凸かつ自身の無属性フィールド中は必殺技ダメ＋30％', effects: { damage: 30 }, minAscension: 2, attackKind: 'ultimate', requiresAction: 'field', automatic: true },
+          { id: 'cadence', label: '追撃時にケイデンス・エコーが有効', effects: { damage: 80 }, hint: 'ケイデンス・エコー付与中は追撃ダメ＋80％。', attackKind: 'followup' },
+          { id: 'skillbuff', label: '必殺技で付く戦闘スキルダメバフが有効', damageByLevel: [20, 21, 22, 23, 24, 25, 26, 27, 28, 30], hint: '必殺技のあと、効果が残っている戦闘スキルでオン（2ターン）。', attackKind: 'skill' },
+        ],
+        ex: { effects: [{ effect: 'attack', amount: 10 }] },
+        source: 'https://wikiwiki.jp/magidoraon/【ヴェヌスタ・ディソナンツァ】美樹さやか',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Venusta_Dissonanza',
+        note: '戦闘スキル・アビリティはLv10。比較する一撃の前から有効な累積数を選択。戦闘スキルによる必殺技ダメの累積は通常＋1、トランス＋2、トランス＋の段階で＋5。選んだ一撃の本体を100％として比較し、ランダム追加ヒットや4凸の再行動は合算しない。',
+      }],
+    ]);
+    const attackerSupportPresets = new Map([
+      ['sumire', {
+        name: '夜明すみれ（フローラル・アイアンスパイク）',
+        effects: { attack: 10 },
+        hint: 'アタッカー装備時、攻撃力＋10％。クリティカル率＋15％とクリティカル時のMP回復は一撃の倍率に加算しない。',
+        source: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Floral_Ironspike',
+      }],
+      ['oriko', {
+        name: '美国織莉子（オラクルレイ）',
+        effects: { weakness: 25 },
+        counter: { label: '敵の数', min: 1, max: 5, slot: 'damage', perStep: 5 },
+        hint: 'アタッカー装備時、弱点ダメ＋25％。敵が2体なら与ダメ＋5％、以降1体増えるごとに＋5％。',
+        source: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku/Oracle_Ray',
+      }],
+      ['sakurako', {
+        name: '桜子（万年桜のウワサ・刻み込む桜の物語）',
+        counter: { label: '有効なクリダメの累積数', min: 0, max: 5, slot: 'critical', perStep: 5 },
+        hint: 'アタッカー装備時、戦闘スキル発動でクリダメ＋5％（最大5回）。クリティカル率＋15％は発生率の効果。',
+        source: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_A_Tale_of_Cherry_Blossoms',
       }],
     ]);
     const builtinBuffers = new Map([
@@ -903,8 +1010,17 @@
 
     get('self-effect-fields').innerHTML = buffExpressionFields('self');
     get('external-effects').innerHTML = externalEffects.map(({ id, name, hint, allowsExpression }) => `
-      <details class="panel attacker-effects">
+      <details class="panel attacker-effects"${id === 'support' ? ' id="attacker-support-panel"' : ''}>
         <summary>${name}</summary>
+        ${id === 'support' ? `
+          <div class="attack-details preset-option">
+            <label class="attribute attacker-picker" for="attacker-support-preset">
+              サポートキオク（Lv10）
+              <select id="attacker-support-preset"></select>
+            </label>
+            <div id="attacker-support-condition" hidden></div>
+            <p class="hint" id="attacker-support-hint" hidden></p>
+          </div>` : ''}
         <p class="hint" id="${id}-buff-entry-note">${hint}</p>
         <div class="field-grid buffer-fields">
           ${allowsExpression ? buffExpressionFields(id) : effectFields(name, (slot) => `id="${id}-${slot}-added"`)}
@@ -1192,12 +1308,41 @@
       return `<label class="attribute">${label} <select class="${className}">${options.join('')}</select></label>`;
     }
 
+    function setAttackerSupport(id, count) {
+      const preset = attackerSupportPresets.get(id);
+      const counter = preset?.counter;
+      const condition = get('attacker-support-condition');
+      const hint = get('attacker-support-hint');
+      get('attacker-support-preset').value = id;
+      condition.hidden = !counter;
+      condition.innerHTML = counter ? attackerCountSelect('attacker-support-count', counter.label, counter.max, counter.min) : '';
+      if (counter) condition.querySelector('.attacker-support-count').value = String(count ?? counter.min);
+      hint.hidden = !preset;
+      hint.innerHTML = preset ? `${preset.hint} <a href="${preset.source}" target="_blank" rel="noopener noreferrer">効果の出典</a>` : '';
+    }
+
+    function readAttackerSupport() {
+      return {
+        id: get('attacker-support-preset').value,
+        count: Number(get('attacker-support-condition').querySelector('.attacker-support-count')?.value ?? 0),
+      };
+    }
+
+    function attackerStackGroups(preset) {
+      return [
+        ['attacker-stacks', preset?.stacks],
+        ['attacker-secondary-stacks', preset?.secondaryStacks],
+        ...(preset?.extraStacks ?? []).map((group) => [`attacker-${group.id}-stacks`, group]),
+      ].filter(([, group]) => group);
+    }
+
     function attackerChoiceRanges(preset) {
       return {
         'attacker-skill-phase': [0, (preset?.skillPhases?.length ?? 1) - 1],
         'attacker-enemies': [1, preset?.enemies?.max ?? 1],
-        'attacker-stacks': [0, preset?.stacks?.max ?? 0],
+        'attacker-stacks': [0, 0],
         'attacker-ex-stacks': [0, preset?.ex?.stacks ? 5 : 0],
+        ...Object.fromEntries(attackerStackGroups(preset).map(([className, group]) => [className, [0, group.max]])),
       };
     }
 
@@ -1205,10 +1350,13 @@
       const mount = get('attacker-preset-actions');
       const enemies = Number(mount.querySelector('.attacker-enemies')?.value ?? 1);
       const stacks = Number(mount.querySelector('.attacker-ex-stacks')?.value ?? 0);
+      const checkedActions = new Set([...mount.querySelectorAll('[data-attacker-action]')]
+        .filter((input) => input.checked).map((input) => input.dataset.attackerAction));
       for (const [index, field] of exFields.entries()) {
-        const { effect = '', amount = 0, perEnemy = 0, perStack = 0 } = preset?.ex?.effects[index] ?? {};
+        const { effect = '', amount = 0, perEnemy = 0, perStack = 0, requiresAction } = preset?.ex?.effects[index] ?? {};
+        const value = !requiresAction || checkedActions.has(requiresAction) ? amount + enemies * perEnemy + stacks * perStack : 0;
         get(`ex-${field}-effect`).value = effect;
-        get(`ex-${field}-amount`).value = effect ? String(amount + enemies * perEnemy + stacks * perStack) : '';
+        get(`ex-${field}-amount`).value = effect ? String(value) : '';
       }
     }
 
@@ -1218,7 +1366,14 @@
         get('crystal-ex').checked = false;
         writeAttackerEx();
       }
-      const preset = attackerPresets.get(get('attacker-preset').value);
+      const presetId = get('attacker-preset').value;
+      const preset = attackerPresets.get(presetId);
+      const support = get('attacker-support-preset');
+      const supportId = support.value === presetId ? '' : support.value;
+      support.innerHTML = '<option value="">なし</option>' + [...attackerSupportPresets]
+        .map(([id, { name }]) => `<option value="${id}"${id === presetId ? ' disabled' : ''}>${name}</option>`).join('');
+      support.value = supportId;
+      if (!supportId) setAttackerSupport('');
       const attackKind = get('attack-kind');
       const previousKind = attackKind.value;
       const specialKinds = get('attacker-special-kinds');
@@ -1231,6 +1386,9 @@
       const element = get('attack-element');
       element.disabled = Boolean(preset);
       get('use-attacker-ex').hidden = !preset?.ex;
+      get('use-attacker-ex').textContent = preset?.ex?.effects.length === 0
+        ? '専用EXを選ぶ（一撃への加算なし）'
+        : 'アタッカーの専用EXを入力';
       settings.hidden = !preset;
       if (!preset) {
         get('attacker-preset-actions').replaceChildren();
@@ -1246,7 +1404,8 @@
           ${preset.skillPhases.map(({ label }, index) => `<option value="${index}">${label}</option>`).join('')}
         </select></label>` : ''}
         ${preset.enemies ? attackerCountSelect('attacker-enemies', '敵の数', preset.enemies.max, 1) : ''}
-        ${preset.stacks ? attackerCountSelect('attacker-stacks', `${preset.stacks.name}の累積数`, preset.stacks.max) : ''}
+        ${attackerStackGroups(preset).map(([className, { name, max }]) =>
+          attackerCountSelect(className, `${name}の累積数`, max)).join('')}
         ${preset.ex?.stacks ? attackerCountSelect('attacker-ex-stacks', preset.ex.stacks, 5) : ''}
         ${preset.actions.map((action) => `<div class="preset-option">
           ${action.automatic ? `<span class="hint" data-attacker-passive="${action.id}">${action.label}</span>`
@@ -1275,7 +1434,9 @@
         effects.damage += (count - 1) * preset.enemies.damagePerAdditional;
       }
       for (const action of preset.actions) {
-        const available = ascension >= (action.minAscension ?? 0) && (!action.attackKind || action.attackKind === attackKind);
+        const available = ascension >= (action.minAscension ?? 0)
+          && (!action.attackKind || action.attackKind === attackKind)
+          && (!action.requiresAction || controls.get(action.requiresAction)?.checked);
         const input = controls.get(action.id);
         const passive = passives.get(action.id);
         if (input) input.disabled = !available;
@@ -1284,15 +1445,16 @@
         for (const [id, value] of Object.entries(action.effects ?? {})) effects[id] += value;
         if (action.damageByLevel) effects.damage += action.damageByLevel[level - 1];
       }
-      if (preset.stacks) {
-        const stacks = Number(mount.querySelector('.attacker-stacks').value);
-        effects.attack += stacks * (preset.stacks.attackPerStack ?? 0);
-        if (stacks > 0 && preset.stacks.attackKinds?.includes(attackKind)) {
-          effects.damage += preset.stacks.baseBonus + stacks * preset.stacks.perStack;
+      for (const [className, group] of attackerStackGroups(preset)) {
+        const stacks = Number(mount.querySelector(`.${className}`).value);
+        effects.attack += stacks * (group.attackPerStack ?? 0);
+        effects.weakness += stacks * (group.weaknessPerStack ?? 0);
+        if (stacks > 0 && (!group.attackKinds || group.attackKinds.includes(attackKind))) {
+          effects.damage += (group.baseBonus ?? 0) + stacks * (group.perStack ?? 0);
         }
         if (canCrit) {
-          effects.critical += stacks * (preset.stacks.criticalPerStack ?? 0);
-          if (stacks === preset.stacks.max) effects.critical += preset.stacks.criticalAtMax ?? 0;
+          effects.critical += stacks * (group.criticalPerStack ?? 0);
+          if (stacks === group.max) effects.critical += group.criticalAtMax ?? 0;
         }
       }
       const active = slots.filter(({ id }) => effects[id])
@@ -1300,10 +1462,10 @@
       get('attacker-preset-active').textContent = active.length ? `自己バフ　${active.join(' ／ ')}` : '有効な自己バフなし';
       const phase = preset.skillPhases?.[Number(mount.querySelector('.attacker-skill-phase')?.value)];
       const reference = get('attacker-preset-reference');
-      reference.hidden = !phase || attackKind !== 'skill';
-      reference.textContent = phase
+      reference.textContent = phase?.reference ?? (phase
         ? `魔女タワー第15鏡層の実測　${number.format(phase.observed)}（水弱点・クリティカル・晶花なし）`
-        : '';
+        : '');
+      reference.hidden = !phase || attackKind !== 'skill';
       return { effects, baselineWeakness: phase?.weakness ?? 0 };
     }
 
@@ -1400,7 +1562,7 @@
         name, presetId, element: get('attack-element').value, attackKind: get('attack-kind').value,
         ascension: preset ? Number(get('attacker-ascension').value) : 0,
         specialLevel: preset ? Number(get('attacker-special-level').value) : 4,
-        choices, actions, selfBuffs,
+        choices, actions, selfBuffs, support: readAttackerSupport(),
         ex: { equipped: get('crystal-ex').checked, linked: attackerExLinked, values: exValues },
       };
     }
@@ -1432,6 +1594,13 @@
         }
         return [id, value];
       }));
+      const { id: supportId = '', count: supportCount = 0 } = data.support ?? {};
+      const supportPreset = attackerSupportPresets.get(supportId);
+      const { min: minSupportCount = 0, max: maxSupportCount = 0 } = supportPreset?.counter ?? {};
+      if ((supportId !== '' && (!supportPreset || supportId === presetId))
+        || !Number.isInteger(supportCount) || supportCount < minSupportCount || supportCount > maxSupportCount) {
+        throw new TypeError('Invalid attacker support');
+      }
       if (typeof ex?.equipped !== 'boolean' || typeof ex.linked !== 'boolean'
         || (ex.linked && !preset?.ex) || !Array.isArray(ex.values) || ex.values.length !== exFields.length) {
         throw new TypeError('Invalid attacker EX');
@@ -1445,7 +1614,8 @@
       });
       return {
         name: name.trim(), presetId, element: preset?.element ?? element, attackKind, ascension, specialLevel,
-        choices, actions, selfBuffs, ex: { equipped: ex.equipped, linked: ex.linked, values },
+        choices, actions, selfBuffs, support: { id: supportId, count: supportCount },
+        ex: { equipped: ex.equipped, linked: ex.linked, values },
       };
     }
 
@@ -1608,6 +1778,8 @@
       }
       for (const [id, expression] of Object.entries(settings.selfBuffs)) get(`self-${id}-added`).value = expression;
       get('attacker-manual-effects').open = Object.values(settings.selfBuffs).some((value) => value.trim());
+      setAttackerSupport(settings.support.id, settings.support.count);
+      if (settings.support.id) get('attacker-support-panel').open = true;
       const crystalSlotsFull = crystals.filter(({ id }) => get(`crystal-${id}`).checked).length >= maxCrystals;
       const exNeedsSlot = settings.ex.equipped && crystalSlotsFull;
       get('crystal-ex').checked = settings.ex.equipped && !exNeedsSlot;
@@ -1733,6 +1905,8 @@
     function readAttackerEffects(damageKind, portraitAttack, presetEffects) {
       const addedNames = [];
       const added = Object.fromEntries(slots.map(({ id }) => [id, 0]));
+      const support = readAttackerSupport();
+      const supportPreset = attackerSupportPresets.get(support.id);
       for (const { id: source, name, allowsExpression } of [{ id: 'self', name: '自己バフ', allowsExpression: true }, ...externalEffects]) {
         const effects = Object.fromEntries(bufferSlots.map(({ id }) => [
           id, allowsExpression ? readBuffExpression(source, id) : readAddedAmount(`${source}-${id}-added`),
@@ -1742,6 +1916,11 @@
           for (const { id } of slots) effects[id] += presetEffects[id] ?? 0;
         }
         if (source === 'portrait') effects.attack += portraitAttack;
+        if (source === 'support' && supportPreset) {
+          for (const [id, amount] of Object.entries(supportPreset.effects ?? {})) effects[id] += amount;
+          const counter = supportPreset.counter;
+          if (counter) effects[counter.slot] += (support.count - counter.min) * counter.perStep;
+        }
         if (slots.some(({ id }) => effects[id] !== 0)) addedNames.push(name);
         for (const { id } of slots) added[id] += effects[id];
       }
@@ -1987,6 +2166,7 @@
       get('attack-element').value = 'water';
       get('attack-kind').value = 'ultimate';
       get('attacker-preset').value = '';
+      setAttackerSupport('');
       setupAttackerPreset();
       get('attacker-save-name').value = '';
       showAttackerLibraryStatus('');
@@ -2042,7 +2222,8 @@
     get('use-attacker-ex').addEventListener('click', () => {
       const preset = attackerPresets.get(get('attacker-preset').value);
       if (!preset?.ex) return;
-      attackerExLinked = Boolean(preset.ex.stacks || preset.enemies);
+      attackerExLinked = Boolean(preset.ex.stacks || preset.enemies
+        || preset.ex.effects.some(({ requiresAction }) => requiresAction));
       writeAttackerEx(preset);
       render();
     });
@@ -2066,6 +2247,7 @@
       event.target.value = '';
       if (file) await importLibrary(file, attackerLibrary);
     });
+    get('attacker-support-preset').addEventListener('input', (event) => setAttackerSupport(event.target.value));
     get('external-effects').addEventListener('input', render);
     get('buffer-cards').addEventListener('input', render);
     get('recall-builtin').addEventListener('click', () => recallBuiltin([0, 4]));
