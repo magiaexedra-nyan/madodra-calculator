@@ -736,6 +736,29 @@
         levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_Venusta_Dissonanza',
         note: '戦闘スキル・アビリティはLv10。比較する一撃の前から有効な累積数を選択。戦闘スキルによる必殺技ダメの累積は通常＋1、トランス＋2、トランス＋の段階で＋5。選んだ一撃の本体を100％として比較し、ランダム追加ヒットや4凸の再行動は合算しない。',
       }],
+      ['tart-final', {
+        name: 'タルトver.Final（ラ・ポルトゥ・ドゥ・パラディ）',
+        element: 'light',
+        defaultAttackKind: 'ultimate',
+        specialAttack: { id: 'ombre-lumiere', name: 'オンブル・エ・リュミエール', critical: true },
+        stacks: { label: 'チャージで有効なクリダメ（％）', max: 60, criticalPerStack: 1 },
+        secondaryStacks: {
+          label: 'オンブル強化のチャージ加算分（％）', max: 30, attackKinds: ['ombre-lumiere'], perStack: 1, requiresAction: 'ombrebuff',
+        },
+        actions: [
+          { id: 'skilldamage', label: '戦闘スキルの与ダメバフが有効', effects: { damage: 30 }, hint: 'トロン・ドゥ・リュミエールLv10で与ダメ＋30％（2ターン）。' },
+          { id: 'broken', label: '1凸のブレイク後攻撃力バフが有効', effects: { attack: 20 }, hint: '敵がブレイクしたとき攻撃力＋20％（2ターン）。', minAscension: 1 },
+          { id: 'ombreboost', label: '2凸でオンブル・エ・リュミエールのダメージ＋30％', effects: { damage: 30 }, minAscension: 2, attackKind: 'ombre-lumiere', automatic: true },
+          { id: 'ombrebuff', label: '必殺技で付くオンブル・エ・リュミエールの強化が有効', damageByLevel: [20, 21, 22, 23, 24, 25, 26, 27, 28, 30], hint: 'バフが残っている一撃でオン（2ターン）。必殺技Lvに応じて＋20〜30％、チャージ加算分は最大＋30％。', attackKind: 'ombre-lumiere' },
+        ],
+        ex: {
+          stacks: '専用EXの有効な攻撃力の累積数', maxStacks: 4,
+          effects: [{ effect: 'attack', perStack: 5 }, { effect: 'weakness', amount: 10 }],
+        },
+        source: 'https://wikiwiki.jp/magidoraon/タルトver.Final',
+        levelSource: 'https://wiki.puella-magi.net/Magia_Exedra_Kioku_-_La_Porte_du_Paradis',
+        note: 'チャージで有効な効果量を選択。アビリティLv10のクリダメはチャージ10％以上で＋15％から最大＋60％。オンブル・エ・リュミエールは必殺技・敵のブレイク・チャージ50％以上での戦闘スキルで発動する特殊ダメージ。クリティカルは実測に合わせて切り替え。必殺技は本体の一撃を比較。',
+      }],
     ]);
     const attackerSupportPresets = new Map([
       ['sumire', {
@@ -781,6 +804,18 @@
           { id: 'special', label: '必殺技のバフが有効', specialEffects: { ultimate: [40, 41, 42, 43, 44, 45, 46, 47, 48, 50] }, hint: '味方全体に付与。比較する一撃が必殺技のときに反映。', turns: 2, checked: true },
         ],
         note: '味方全体の常時攻撃力＋5％に効果量補正を適用する暫定モデル。',
+      }],
+      ['newyear-homura', {
+        name: '晴れ着ほむら（新春だるま落としによる祝砲）',
+        source: 'https://pbs.twimg.com/media/HanPZatbUAELKbd.jpg',
+        confirmedSpecialLevel: 10,
+        actions: [
+          { id: 'special', label: '必殺技のバフが有効', specialEffects: { attack: 30, weakness: 20 }, hint: '味方全体に付与。キュゥべえだるまが付いている味方は、その累積数も1増える。', turns: 2, checked: true },
+          { id: 'darkweak', label: '闇属性の味方への追加弱点ダメバフ', specialEffects: { weakness: 25 }, hint: '必殺技のバフが有効で、攻撃属性が「闇」のときに適用。', requires: 'special', element: 'dark', automatic: true },
+        ],
+        stacks: { max: 10, effectsPerStack: { attack: 3, damage: 2 }, label: 'アビリティの累積数', hint: 'ほむら自身か味方が戦闘スキルを発動するたびに、味方全体の攻撃力＋3％・与ダメ＋2％。最大10回。' },
+        secondaryStacks: { max: 5, effects: { damage: 30 }, effectsAtMax: { ultimate: 30 }, label: '比較する味方のキュゥべえだるまの累積数', hint: '戦闘スキルで選んだ味方1人に付与。1〜5で与ダメ＋30％、5で必殺技ダメも＋30％。必殺技で増えた分も含めて選択。', turns: 2 },
+        note: '必殺技は公式公開のLv10で試算。闇属性の味方に発生するだるまの追加ダメージは別ヒット。',
       }],
       ['mabayu', {
         name: '愛生まばゆ（ホロウ・ウーマン）',
@@ -1195,13 +1230,17 @@
       const mount = card.querySelector('.preset-mount');
       const { ascension } = buffer;
       const actions = preset.actions.filter(({ minAscension = 0 }) => ascension >= minAscension);
-      const stacks = ascension >= (preset.stacks?.minAscension ?? 0) ? preset.stacks : undefined;
+      const counters = [
+        { stacks: preset.stacks, className: 'preset-stacks' },
+        { stacks: preset.secondaryStacks, className: 'preset-secondary-stacks' },
+      ].filter(({ stacks }) => stacks && ascension >= (stacks.minAscension ?? 0));
       const specialCap = specialLevelCap(ascension);
+      const confirmedLevel = preset.confirmedSpecialLevel;
       mount.innerHTML = `<details class="preset-conditions" open>
         <summary>発動条件と出典</summary>
         <p class="hint">効果量は補正前。戦闘スキル・アビリティはLv10。常時・条件付きのバフにも4凸補正を適用する暫定モデル。</p>
         <label class="attribute">必殺技Lv <select class="preset-special-level">
-          ${specialLevelOptions(specialCap)}
+          ${confirmedLevel ? `<option value="${confirmedLevel}">${confirmedLevel}（公式公開値）</option>` : specialLevelOptions(specialCap)}
         </select></label>
         <p class="hint preset-special-limit" hidden>この凸段階の上限はLv${specialCap}。現在の必殺技Lvは試算用。</p>
         <p class="hint preset-special-values"></p>
@@ -1209,24 +1248,26 @@
           ${action.automatic ? `<span class="hint">${action.label}</span>` : `<label class="check"><input type="checkbox" data-preset-action="${action.id}" ${action.checked ? 'checked' : ''}>${action.label}</label>`}
           <p class="hint">${action.hint} ${action.turns ? `${action.turns + (ascension >= 1 && !action.fixedDuration ? 1 : 0)}ターン。` : ''}</p>
         </div>`).join('')}
-        ${stacks ? `<div class="preset-option">
-          <label class="attribute">${stacks.label} <select class="preset-stacks">
-            ${Array.from({ length: stacks.max + 1 }, (_, value) => `<option value="${value}">${value}</option>`).join('')}
-          </select></label><p class="hint">${stacks.hint}</p>
-        </div>` : ''}
+        ${counters.map(({ stacks, className }) => `<div class="preset-option">
+          ${countSelect(className, stacks.label, stacks.max)}
+          <p class="hint">${stacks.hint} ${stacks.turns ? `効果は${stacks.turns + (ascension >= 1 ? 1 : 0)}ターン。` : ''}</p>
+        </div>`).join('')}
         <p class="hint">${preset.note}</p>
         <p class="hint">保存すると、現在の条件で有効な効果量を保存するよ。</p>
         <p class="hint"><a href="${preset.source}" target="_blank" rel="noopener noreferrer">スキル・凸効果の出典</a>
-        · <a href="${preset.levelSource}" target="_blank" rel="noopener noreferrer">必殺技Lv別の出典</a>
+        ${preset.levelSource ? ` · <a href="${preset.levelSource}" target="_blank" rel="noopener noreferrer">必殺技Lv別の出典</a>` : ''}
         ${preset.exSource ? ` · <a href="${preset.exSource}" target="_blank" rel="noopener noreferrer">EX晶花の出典</a>` : ''}</p>
       </details>`;
       const toggles = new Map([...mount.querySelectorAll('[data-preset-action]')].map((input) => [input.dataset.presetAction, input]));
-      const stackInput = mount.querySelector('.preset-stacks');
+      const stackInputs = counters.map(({ stacks, className }) => {
+        const input = mount.querySelector(`.${className}`);
+        input.value = String(stacks.initial ?? 0);
+        return { stacks, input };
+      });
       const specialLevel = mount.querySelector('.preset-special-level');
       const specialLimit = mount.querySelector('.preset-special-limit');
       const specialSummary = mount.querySelector('.preset-special-values');
-      specialLevel.value = String(specialCap);
-      if (stackInput) stackInput.value = String(stacks.initial ?? 0);
+      specialLevel.value = String(confirmedLevel ?? specialCap);
       for (const input of [...buffer.effectInputs, ...buffer.unscaledInputs]) input.readOnly = true;
       buffer.limitInput.disabled = true;
 
@@ -1243,9 +1284,9 @@
           const checkbox = toggles.get(action.id);
           if (checkbox) checkbox.disabled = !prerequisiteMet;
           const effects = { ...action.effects, ...Object.fromEntries(Object.entries(action.specialEffects ?? {})
-            .map(([id, amounts]) => [id, amounts[level - 1]])) };
+            .map(([id, amount]) => [id, Array.isArray(amount) ? amount[level - 1] : amount])) };
           if (action.specialEffects) {
-            const elementLabel = { wood: '（木属性）', void: '（無属性）' }[action.element] ?? '';
+            const elementLabel = { wood: '（木属性）', void: '（無属性）', dark: '（闇属性）' }[action.element] ?? '';
             specialValues.push(...bufferSlots.filter(({ id }) => effects[id] !== undefined)
               .map(({ id, name }) => `${name}＋${effects[id]}％${elementLabel}`));
           }
@@ -1257,12 +1298,19 @@
           }
         }
         specialSummary.textContent = specialValues.join('・');
-        const stackBonus = stackInput ? Number(stackInput.value) * stacks.amount : 0;
+        for (const { stacks, input } of stackInputs) {
+          const count = Number(input.value);
+          if (count === 0) continue;
+          const perStack = stacks.effectsPerStack ?? (stacks.slot ? { [stacks.slot]: stacks.amount } : {});
+          const cumulative = Object.fromEntries(Object.entries(perStack).map(([id, amount]) => [id, amount * count]));
+          active.push({ effects: cumulative });
+          if (stacks.effects) active.push({ effects: stacks.effects });
+          if (count === stacks.max && stacks.effectsAtMax) active.push({ effects: stacks.effectsAtMax });
+        }
         for (const input of buffer.effectInputs) {
           const id = input.dataset.slot;
           const passive = preset.passiveEffects?.[id] ?? 0;
-          const initial = passive + (id === stacks?.slot ? stackBonus : 0);
-          const total = active.reduce((sum, action) => sum + (action.effects[id] ?? 0), initial);
+          const total = active.reduce((sum, action) => sum + (action.effects[id] ?? 0), passive);
           input.value = total || '';
         }
         for (const input of buffer.unscaledInputs) {
@@ -1300,7 +1348,7 @@
       select.value = String(cap);
     }
 
-    function attackerCountSelect(className, label, max, min = 0) {
+    function countSelect(className, label, max, min = 0) {
       const options = Array.from({ length: max - min + 1 }, (_, index) => {
         const count = index + min;
         return `<option value="${count}">${count}</option>`;
@@ -1315,7 +1363,7 @@
       const hint = get('attacker-support-hint');
       get('attacker-support-preset').value = id;
       condition.hidden = !counter;
-      condition.innerHTML = counter ? attackerCountSelect('attacker-support-count', counter.label, counter.max, counter.min) : '';
+      condition.innerHTML = counter ? countSelect('attacker-support-count', counter.label, counter.max, counter.min) : '';
       if (counter) condition.querySelector('.attacker-support-count').value = String(count ?? counter.min);
       hint.hidden = !preset;
       hint.innerHTML = preset ? `${preset.hint} <a href="${preset.source}" target="_blank" rel="noopener noreferrer">効果の出典</a>` : '';
@@ -1341,7 +1389,7 @@
         'attacker-skill-phase': [0, (preset?.skillPhases?.length ?? 1) - 1],
         'attacker-enemies': [1, preset?.enemies?.max ?? 1],
         'attacker-stacks': [0, 0],
-        'attacker-ex-stacks': [0, preset?.ex?.stacks ? 5 : 0],
+        'attacker-ex-stacks': [0, preset?.ex?.stacks ? (preset.ex.maxStacks ?? 5) : 0],
         ...Object.fromEntries(attackerStackGroups(preset).map(([className, group]) => [className, [0, group.max]])),
       };
     }
@@ -1403,10 +1451,10 @@
         ${preset.skillPhases ? `<label class="attribute">戦闘スキルの条件 <select class="attacker-skill-phase">
           ${preset.skillPhases.map(({ label }, index) => `<option value="${index}">${label}</option>`).join('')}
         </select></label>` : ''}
-        ${preset.enemies ? attackerCountSelect('attacker-enemies', '敵の数', preset.enemies.max, 1) : ''}
-        ${attackerStackGroups(preset).map(([className, { name, max }]) =>
-          attackerCountSelect(className, `${name}の累積数`, max)).join('')}
-        ${preset.ex?.stacks ? attackerCountSelect('attacker-ex-stacks', preset.ex.stacks, 5) : ''}
+        ${preset.enemies ? countSelect('attacker-enemies', '敵の数', preset.enemies.max, 1) : ''}
+        ${attackerStackGroups(preset).map(([className, { name, label, max }]) =>
+          countSelect(className, label ?? `${name}の累積数`, max)).join('')}
+        ${preset.ex?.stacks ? countSelect('attacker-ex-stacks', preset.ex.stacks, preset.ex.maxStacks ?? 5) : ''}
         ${preset.actions.map((action) => `<div class="preset-option">
           ${action.automatic ? `<span class="hint" data-attacker-passive="${action.id}">${action.label}</span>`
             : `<label class="check"><input type="checkbox" data-attacker-action="${action.id}" ${action.checked ? 'checked' : ''}>${action.label}</label>`}
@@ -1446,10 +1494,16 @@
         if (action.damageByLevel) effects.damage += action.damageByLevel[level - 1];
       }
       for (const [className, group] of attackerStackGroups(preset)) {
-        const stacks = Number(mount.querySelector(`.${className}`).value);
+        const input = mount.querySelector(`.${className}`);
+        const matchesAttack = !group.attackKinds || group.attackKinds.includes(attackKind);
+        if (group.requiresAction) {
+          input.disabled = !matchesAttack || !controls.get(group.requiresAction)?.checked;
+          if (input.disabled) continue;
+        }
+        const stacks = Number(input.value);
         effects.attack += stacks * (group.attackPerStack ?? 0);
         effects.weakness += stacks * (group.weaknessPerStack ?? 0);
-        if (stacks > 0 && (!group.attackKinds || group.attackKinds.includes(attackKind))) {
+        if (stacks > 0 && matchesAttack) {
           effects.damage += (group.baseBonus ?? 0) + stacks * (group.perStack ?? 0);
         }
         if (canCrit) {
